@@ -107,6 +107,48 @@ python src/app.py
 
 特征缓存、窗口索引和每折鸣笛精确率/召回率分别保存在 `outputs/urbansound8k_features.npz`、`outputs/urbansound8k_feature_windows.csv` 和 `outputs/urbansound8k_cv_metrics.csv`。标准化只在每折训练数据上拟合。
 
+## 制作连续录音并验证鸣笛计数
+
+默认从 fold10 选取汽车鸣笛和负样本，制作 30 秒合成连续录音；模型只使用 fold1–fold9 的特征训练，再对录音做滑动窗口检测：
+
+```powershell
+.\venv\Scripts\python.exe .\src\make_continuous_test.py
+```
+
+输出包括 `outputs/continuous_test_fold10.wav`、自动生成的插入区间真值 CSV、检测结果 CSV，以及排除 fold10 训练得到的模型文件。真值表示鸣笛素材在合成录音中的插入区间，因此这是可复现的合成测试，不是道路实录的人工标注。当前检测窗口为 1 秒、步长 0.25 秒，检测次数可用于检查计数和合并逻辑；起止时间会受窗口长度影响，后续还需要做边界细化。
+
+如果演示时更看重时间位置，可使用 0.5 秒特征缓存和模型窗口（召回率 0.836，1 秒版本为 0.848；两者均为窗口级 10 折结果）：
+
+```powershell
+.\venv\Scripts\python.exe .\src\make_continuous_test.py `
+  --features .\outputs\urbansound8k_features_0p5s.npz `
+  --windows .\outputs\urbansound8k_feature_windows_0p5s.csv `
+  --detections .\outputs\continuous_test_fold10_detections_0p5s.csv `
+  --model .\outputs\urbansound8k_fold10_model_0p5s.joblib `
+  --window-seconds 0.5 --hop-seconds 0.25
+```
+
+检测区间按分析窗中心换算到时间轴；0.5 秒版本在这段合成录音上检出的三次鸣笛起止时间与插入真值一致。该结果验证的是拼接录音上的流程，不代表真实道路录音的时间误差水平。
+
+## 启动 Vue 演示界面
+
+第一次使用时安装前端依赖并构建页面：
+
+```powershell
+cd frontend
+npm install
+npm run build
+cd ..
+```
+
+启动本地服务：
+
+```powershell
+.\venv\Scripts\python.exe .\src\web_server.py
+```
+
+然后在浏览器打开 `http://127.0.0.1:8765`。页面支持完整录音播放、拖动时间轴、查看鸣笛标记；播放头进入检测区间时会显示动态提示，点击事件行会跳转到该鸣笛位置并播放。开发时可在第二个终端运行 `cd frontend` 后执行 `npm run dev -- --host 127.0.0.1`，开发服务器会把 `/api` 请求转发到 Python 服务。
+
 ## 下载进度可视化
 
 下载运行时，另开终端执行：

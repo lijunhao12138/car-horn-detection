@@ -4,6 +4,7 @@ __pycache__/
 venv/
 .idea/
 .vscode/
+.npm-cache/
 data/urbansound8k/
 data/urbansound8k_selected/
 data/urbansound8k_index_1.0.json
