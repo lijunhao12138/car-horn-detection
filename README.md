@@ -1,179 +1,160 @@
-# 汽车鸣笛检测课程设计（第一版）
+# 汽车鸣笛检测课程设计（v2 公平评估版）
 
-这一版先用自动生成的演示录音检查完整流程，不需要先下载 UrbanSound8K。
+最终演示模型：**Fold1–9 训练的 Log-Mel 逻辑回归**，固定门槛 **0.70**、合并间隔 **0.50 秒**，并启用 **静音尾音能量过滤**。
+最终验收录音：`outputs/final_demo_fold10.wav`（30 秒，2.5 秒长鸣 + 0.9 秒和 0.7 秒短鸣）。
 
-演示录音包含 1 次长鸣、2 次间隔明显的短鸣和发动机怠速一样的背景声。
+> **测试历史声明**：Fold10 在开发过程中被多次查看，并用于模型/特征对照。因此本 README 中的 Fold10 和 30 秒验收数字都只是课程验收结果，不是无偏泛化估计。模型权重仍只用 Fold1–9 训练。
 
-## 在 PyCharm 中运行
+## 当前结果
 
-请先确认 PyCharm 使用的是项目自己的虚拟环境：
+| 测试 | 结果 |
+|---|---|
+| 新 30 秒验收录音（Fold10 clean） | 3/3 命中，0 误报，0 重复/碎片 |
+| Fold10 三种受控混合（干净/警笛/发动机空调，共 9 事件） | 9/9 命中，0 误报，事件 F1 = 1.000 |
+| 旧 30 秒录音（历史产物） | 2/3 命中；因此验收改用按有效鸣笛段生成的新录音 |
+| Fold10 窗口级弱标签（门槛 0.70） | precision 57.8%，recall 77.9%，F1 66.3% |
 
-```text
-D:\计算机软件综合课设\venv\Scripts\python.exe
-```
+Fold10 条件明细：clean 3/3、警笛 3/3、发动机/空调 3/3，均无误报。
+加上静音能量过滤前的 Fold10 事件结果为 9/9、1 误报、F1 = 0.947；门槛前的事件平均起点误差/终点误差为 0.722/0.356 秒，门槛后为 0.028/0.217 秒。
+窗口级指标仍使用整段弱标签，只能作诊断；事件级结果来自受控混合录音，不能代表真实道路。
+静音门槛是开发选择完成后加入的后处理修复；下方开发阶段表保留门槛前原值，最终指标和网页检测使用门槛后的结果。
 
-在 PyCharm 中打开：
-
-```text
-File -> Settings -> Project -> Python Interpreter
-```
-
-选择上面的解释器。然后在 PyCharm 的 Terminal 中执行：
-
-```powershell
-.\venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-```
-
-如果仍然提示缺少 `matplotlib`，先运行：
-
-```powershell
-python check_environment.py
-```
-
-第一行必须显示 `venv\Scripts\python.exe`。如果不是，说明当前运行配置实际使用了另一个 Python。除了项目解释器，还要检查 `Run -> Edit Configurations` 中 `generate_demo.py` 的 Python interpreter，确保它也指向 `venv\Scripts\python.exe`。
-
-打开项目后，右键运行根目录下的 `generate_demo.py`。
-
-运行成功后会生成：
-
-- `data/demo/demo_30s.wav`：30 秒演示录音；
-- `outputs/demo_waveform.png`：带红色检测区间的波形图；
-- `outputs/demo_detection.csv`：检测结果表；
-- `data/demo/demo_ground_truth.csv`：人工设定的正确答案。
-
-要打开简单桌面界面，可以直接运行：
-
-```powershell
-python src/app.py
-```
-
-窗口中可以查看波形、查看每次鸣笛的时间，并选择一条鸣笛进行播放。
-
-第一版跑通以后，再加入 UrbanSound8K 真实数据、10 组交叉验证和人工标注对比。
-
-## 下载和校验 UrbanSound8K 子集
-
-课程需要做“鸣笛 / 非鸣笛”二分类，因此保留四类：
-
-- 正样本：`car_horn` 汽车鸣笛
-- 负样本：`engine_idling` 发动机怠速、`siren` 警笛、`air_conditioner` 空调
-
-四类合计 3358 个 WAV（约 2.5 GiB），并保留官方 fold1–fold10 划分。
-
-先安装依赖：
+## 快速运行
 
 ```powershell
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
-```
 
-下载并校验四类：
+# 如果还没有四类数据，先运行（已下载可跳过）：
+.\venv\Scripts\python.exe .\download_urbansound8k.py `
+  --classes car_horn,engine_idling,siren,air_conditioner `
+  --tag selected --data-home .\data\urbansound8k_selected --expected-bytes 2686411078
 
-```powershell
-.\venv\Scripts\python.exe .\download_urbansound8k.py --classes car_horn,engine_idling,siren,air_conditioner --tag selected --data-home .\data\urbansound8k_selected --expected-bytes 2686411078
-```
-
-`--expected-bytes` 只用于进度页估算剩余时间，不参与校验。数据保存在 `data/urbansound8k_selected`，校验报告为 `outputs/urbansound8k_selected_validation.json`。脚本会按官方元数据筛选类别，逐个核对 soundata 官方索引中的 MD5，最后用筛选后的索引交给 soundata validator 校验。
-
-只重新校验已有子集：
-
-```powershell
-.\venv\Scripts\python.exe .\download_urbansound8k.py --validate-only --classes car_horn,engine_idling,siren,air_conditioner --tag selected --data-home .\data\urbansound8k_selected
-```
-
-只下载 `car_horn` 时使用 `--classes car_horn --data-home .\data\urbansound8k_car_horn`；确实需要完整数据集时去掉 `--classes`、`--tag` 和 `--data-home` 即可。若还要加入其他负样本，可以在 `--classes` 中用逗号继续追加。
-
-说明：soundata 的官方下载入口在当前网络下速度很慢，且旧的 `zenodo.org/record/...` 链接会返回 403；脚本因此从 Hugging Face 镜像读取文件，但仍使用 soundata 的官方索引做完整性校验。
-
-## 提取特征并进行 10 折验证
-
-数据下载完成后，先生成带类别标签和官方 fold 的清单：
-
-```powershell
+# 生成当前版本数据清单
 .\venv\Scripts\python.exe .\src\prepare_urbansound8k.py
 ```
 
-再把音频统一转成单声道 16 kHz，按 1 秒分析窗、0.5 秒步长提取 13 维 MFCC 的均值和标准差：
+特征缓存（以 0.5 秒窗口、0.25 秒步长为例）：
 
 ```powershell
-.\venv\Scripts\python.exe .\src\extract_urbansound8k_features.py
+foreach ($mode in 'mfcc','mfcc_delta_spectral','logmel') {
+  .\venv\Scripts\python.exe .\src\extract_urbansound8k_features.py `
+    --mode $mode --window-seconds 0.5 --hop-seconds 0.25 `
+    --features "outputs/urbansound8k_features_${mode}_0p5s.npz" `
+    --windows "outputs/urbansound8k_feature_windows_${mode}_0p5s.csv"
+}
 ```
 
-最后使用逻辑回归和类别权重进行 fold1–fold10 交叉验证：
+当前缓存和最终结果已经生成。重新生成最终模型、报告和验收录音：
 
 ```powershell
-.\venv\Scripts\python.exe .\src\train_urbansound8k.py
+.\venv\Scripts\python.exe .\src\finalize_logmel.py
 ```
 
-特征缓存、窗口索引和每折鸣笛精确率/召回率分别保存在 `outputs/urbansound8k_features.npz`、`outputs/urbansound8k_feature_windows.csv` 和 `outputs/urbansound8k_cv_metrics.csv`。标准化只在每折训练数据上拟合。
+该命令会写入 `outputs/final_model.joblib`、`outputs/fair_experiment_report.json`、
+`outputs/final_demo_fold10.wav` 和 `outputs/final_demo_fold10_truth.csv`。
 
-## 制作连续录音并验证鸣笛计数
-
-默认从 fold10 选取汽车鸣笛和负样本，制作 30 秒合成连续录音；模型只使用 fold1–fold9 的特征训练，再对录音做滑动窗口检测：
-
-```powershell
-.\venv\Scripts\python.exe .\src\make_continuous_test.py
-```
-
-输出包括 `outputs/continuous_test_fold10.wav`、鸣笛素材插入区间真值 CSV、检测结果 CSV、事件级对照报告 JSON，以及排除 fold10 训练得到的模型文件。录音由 fold10 的鸣笛片段和负样本构成，鸣笛时间是制作时人工安排并记录的；这是可复现的受控混合测试，不是道路实录，不能单独证明模型对所有真实环境都有效。
-
-对照报告会按时间区间做一对一匹配，并汇总命中、漏检、误检、重复或碎片事件、事件级精确率和召回率。它用于检查“长鸣算一次、两次短鸣分别计数”的事件流程；报告数值只对应这段受控测试录音。
-
-如果演示时更看重时间位置，可使用 0.5 秒特征缓存和模型窗口（召回率 0.836，1 秒版本为 0.848；两者均为窗口级 10 折结果）：
-
-```powershell
-.\venv\Scripts\python.exe .\src\make_continuous_test.py `
-  --features .\outputs\urbansound8k_features_0p5s.npz `
-  --windows .\outputs\urbansound8k_feature_windows_0p5s.csv `
-  --detections .\outputs\continuous_test_fold10_detections_0p5s.csv `
-  --model .\outputs\urbansound8k_fold10_model_0p5s.joblib `
-  --window-seconds 0.5 --hop-seconds 0.25
-```
-
-检测区间按分析窗中心换算到时间轴；0.5 秒版本在这段合成录音上检出的三次鸣笛起止时间与插入真值一致。该结果验证的是拼接录音上的流程，不代表真实道路录音的时间误差水平。
-
-## 启动 Vue 演示界面
-
-第一次使用时安装前端依赖并构建页面：
+启动演示：
 
 ```powershell
 cd frontend
 npm install
 npm run build
 cd ..
-```
-
-启动本地服务：
-
-```powershell
 .\venv\Scripts\python.exe .\src\web_server.py
 ```
 
-然后在浏览器打开 `http://127.0.0.1:8765`。点“更换录音”会打开项目录音库，可按类别、Fold 和文件名查找；默认包含 3358 段 UrbanSound8K 四类录音，以及一段合成演示录音。选中录音后会立即逐个分析 0.5 秒窗口，检测进度和鸣笛事件会逐步显示。检测完成后，点击事件行可跳转到对应位置回放，也可拖动时间轴。需要演示自己的音频时，点“上传 WAV / MP3”即可选择不超过 100 MB 的本地音频文件。MP3 由项目已有的音频解码库读取，不需要额外安装转换工具。
+浏览器打开 `http://127.0.0.1:8765`。如果 8765 已被旧服务占用，先停止旧服务，或临时用
+`--port 8766` 启动。页面默认门槛和合并间隔从最终模型读取（0.70 / 0.50 秒）；上传录音和录音库的流式检测都会先应用同一套静音能量过滤。
 
-开发时可在第二个终端运行 `cd frontend` 后执行 `npm run dev -- --host 127.0.0.1`，开发服务器会把 `/api` 请求转发到 Python 服务。此处是选择文件后由本地模型逐窗扫描，不包含麦克风现场收音。
-
-## 网页里的讲解视图
-
-- **检测演示**：选择录音或上传 WAV / MP3，调节事件合并间隔，逐窗查看检测进度；检测完成后可点击事件跳转播放，并导出当前录音的 CSV 清单。
-- **声音对比**：播放一段鸣笛和一段警笛样本，查看各自波形与频谱。频谱用于辅助观察音色，不代表单独依靠它分类。
-- **实验结果**：展示 `urbansound8k_cv_metrics.csv` 里的 Fold1–Fold10 窗口级精确率和召回率，并说明整体误报较多。
-- **数据与方法**：用通俗文字说明四类数据、官方 fold、MFCC 特征和滑动窗口检测流程，并标明受控混合测试不等于真实道路实录。
-
-检测页默认把相邻命中窗口间隔不超过 0.65 秒的部分合成一次事件，可在 0–2 秒之间调节；每次检测会将当前设置同时交给网页服务。生成标准测试报告的命令行脚本也可通过 `--merge-gap` 指定间隔。
-
-## 下载进度可视化
-
-下载运行时，另开终端执行：
+运行测试：
 
 ```powershell
-.\venv\Scripts\python.exe .\visualize_urbansound8k_progress.py --watch --data-home .\data\urbansound8k_selected --classes car_horn,engine_idling,siren,air_conditioner --tag selected --expected-bytes 2686411078 --title "UrbanSound8K 四类子集下载进度"
+.\venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-然后用浏览器打开 `outputs/urbansound8k_selected_progress.html`。页面每 60 秒自动刷新一次，显示总体完成度、平均速度、预计剩余时间、按声音类别和按 fold 的进度；下载结束并完成最终校验后会自动停止刷新。只看一次当前快照时去掉 `--watch` 即可。
+## 这一版改了什么
 
-## Vue 页面：更换录音并同步播放检测结果
+- 特征从 26 维 MFCC 扩展到可对照的 80 维 log-mel，并保留 MFCC、MFCC+差分+频谱统计量两种对照。
+- 修正受控混合录音的短鸣素材：取能量最强的连续片段，避免截到鸣笛前的静音后把静音当短鸣。
+- 事件级评估改为时间 IoU ≥ 0.3 的一对一匹配；同时报告漏检、误报、重复/碎片、合并、计数误差和误报/分钟。
+- 演示录音由 30 秒 Fold10 clean 条件生成；旧录音因为最终模型只命中 2/3 而保留作历史对照。
+- Web 后端使用最终模型的特征模式；新增 `/api/config` 和 `/api/experiment-report`，结果页读取最终实验报告。
+- 加入误差分析、标注工作清单、Audacity 标签导入、强标签训练脚本和标注预填工具。
+- 加入静音尾窗能量过滤：先按整段录音窗口 RMS 的 20% 分位估计底噪，只有窗口 RMS 达到底噪 2.5 倍（约 8 dB）的窗口才参与鸣笛事件合并；同时以峰值窗口 RMS 的一半作为门槛上限，避免很短的纯鸣笛录音被全部过滤。该修复不重训模型，只改变事件后处理。
+- 该门槛修复了“波形已经接近平直、但模型对残留尾音仍给高概率”的情况；它不改变 0.5 秒窗口的边界粒度，也不替代人工时间标注。
 
-启动本地 Python 服务和 Vue 页面后，可点击“更换录音”选择不超过 100 MB 的 WAV 文件，再点“分析并载入”。服务会先用当前 fold10 模型扫描整段音频，完成后切换到新录音；播放时波形按播放头逐步显现，检测区间与右侧提示跟随播放位置更新。点击事件列表可跳转到对应鸣笛处。
+### 开发阶段的特征/模型对照
 
-上传文件保存在 `outputs/uploaded_audio/`，该目录已加入 Git 忽略规则。当前上传入口支持 WAV 和 MP3，单个文件不超过 100 MB；网页展示的是“预分析结果随播放同步提示”，不是麦克风现场收音检测。首次启动开发页面时，另开一个终端运行 `cd frontend`、`npm run dev -- --host 127.0.0.1`；Python API 服务仍需运行。
+在 Fold1–9 上比较了：
+
+- 嵌套逐折门槛：逻辑回归 + MFCC / MFCC+差分+频谱 / log-mel；
+- 固定门槛 0.70：三个特征与逻辑回归、ExtraTrees、直方图梯度提升树、线性 SVM 的事件级对照；
+- 固定 0.70/0.50 下，log-mel 的平均事件 F1 为 0.678、最差折为 0.455；对比的 MFCC+差分+频谱为 0.688、0.421。两者平均差约 0.01，最终按最差折稳健性选择 log-mel。
+
+**这不是严格的“嵌套平均最优”选择**：嵌套逐折门槛下 MFCC+差分+频谱的平均值更高，但每折门槛在 0.35–0.95 间波动。最终采用开发折固定工作点，并明确记录这个取舍；Fold10 在开发阶段也已被查看，所以它不能作为无偏测试。
+
+### 模型对照
+
+在开发折固定 0.70/0.50、log-mel 特征下，事件 F1：
+
+| 模型 | 事件 F1 | 精确率 | 召回率 |
+|---|---:|---:|---:|
+| 逻辑回归 | 0.670 | 0.612 | 0.741 |
+| 线性 SVM | 0.658 | 0.689 | 0.630 |
+| 直方图梯度提升树 | 0.507 | 0.590 | 0.444 |
+| ExtraTrees | 0.204 | 0.588 | 0.123 |
+
+逻辑回归仍是当前规模下最合适的基线。Platt 概率校准已经实现并做过对照，但门槛从内层验证折向其他折迁移时不稳定，最终没有使用；最终门槛是原始模型分数的固定工作点。
+
+## 人工时间标注
+
+当前没有实际的“鸣笛起止时间”人工标签，只有工作清单和模型预填草稿：
+
+- `outputs/annotation_worklist.csv`：45 条 car_horn + 18 条高误报负样本；
+- `outputs/annotation_prefill/`：当前最终模型的预标注草稿，**不是人工真值**。
+
+完整流程见 [data/annotations/README.md](data/annotations/README.md)。主要命令：
+
+```powershell
+.\venv\Scripts\python.exe .\src\error_analysis.py
+.\venv\Scripts\python.exe .\src\prepare_annotation.py
+# 人工核对 Audacity 标签后：
+.\venv\Scripts\python.exe .\src\strong_labels.py `
+  --labels-dir .\data\annotations\audacity_labels `
+  --events .\data\annotations\strong_events.csv `
+  --clips .\data\annotations\strong_clips.csv
+.\venv\Scripts\python.exe .\src\train_strong_labels.py --mode logmel
+```
+
+强标签、困难负样本加权和真实道路测试仍需要人工参与；本轮没有伪造这些结果。
+
+## 真实道路录音
+
+当前仓库没有已标注的真实道路连续录音。可用 `src/evaluate_labeled_audio.py` 单独评估，
+格式和命令见 [data/real_road/README.md](data/real_road/README.md)。真实道路结果不能和
+受控混合结果混合成一个平均分。
+
+## 主要文件
+
+- `src/audio_features.py`：三种特征模式；
+- `src/event_postprocess.py`：窗口打分、静音能量过滤、事件合并和边界估计；
+- `src/run_fair_experiments.py`：开发折嵌套评估、事件验证混合录音、固定门槛对照；
+- `src/finalize_logmel.py`：最终模型、最终报告和验收录音；
+- `src/error_analysis.py`：开发折误报/漏检分析；
+- `src/prepare_annotation.py`：标注预填；
+- `src/strong_labels.py`：标签导入和窗口强标签转换；
+- `src/evaluate_demo.py`：30 秒验收录音的最终评估；
+- `src/evaluate_labeled_audio.py`：真实道路事件级评估；
+- `src/web_server.py`、`frontend/src/App.vue`：演示界面；
+- `tests/test_core.py`：核心单元测试。
+
+## 限制与旧版说明
+
+- 窗口标签仍来自整段类别；强标签工作流已准备好，但还没有人工标注结果。
+- Fold10 历史被反复查看，最终 Fold10 数字不具有无偏性。
+- 静音能量门槛是开发选择之后加入的后处理修复；开发阶段的模型/特征对照表未重算，保留门槛前原值。最终 Fold10 表、验收录音和网页检测使用门槛后结果，因此不要拿两类数字做严格同口径比较。
+- 能量门槛只过滤明显低于本段底噪的完整窗口；事件仍按 0.5 秒窗口中心定位，起止精度约 ±0.25 秒，不能替代人工时间标注。
+- 受控混合录音为合成材料，不是真实道路实录。
+- 旧版 26 维 MFCC、门槛 0.50 的脚本和输出仍留在仓库中作为历史基线；它们不再代表当前最终方案。
+- 为绕开本机 librosa/numba 在中文路径下的缓存问题，重采样改为 scipy。旧特征缓存没有删除，但新代码与新缓存才是当前可复现链路。
+- 没有用完整 UrbanSound8K 重新训练，也没有为了本轮改动用 CNN。

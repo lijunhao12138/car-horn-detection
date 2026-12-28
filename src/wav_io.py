@@ -3,8 +3,10 @@ from __future__ import annotations
 import wave
 from pathlib import Path
 
-import librosa
+from math import gcd
+
 import numpy as np
+from scipy.signal import resample_poly
 import soundfile as sf
 
 
@@ -22,8 +24,11 @@ def read_wav_for_model(
 
     audio, sample_rate = read_wav(path)
     if sample_rate != target_sample_rate:
-        audio = librosa.resample(
-            audio, orig_sr=sample_rate, target_sr=target_sample_rate
+        divisor = gcd(int(sample_rate), int(target_sample_rate))
+        audio = resample_poly(
+            audio,
+            up=int(target_sample_rate) // divisor,
+            down=int(sample_rate) // divisor,
         )
     return np.asarray(audio, dtype=np.float32), target_sample_rate
 

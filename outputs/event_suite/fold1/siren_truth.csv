@@ -1,0 +1,4 @@
+﻿event_id,start_time,end_time,duration,source_file,source_fold,truth_type,condition,seed
+1,5.0,7.5,2.5,24074-1-0-13.wav,1,synthetic_insertion_interval,siren,42
+2,14.0,14.9,0.9,175851-1-0-0.wav,1,synthetic_insertion_interval,siren,42
+3,23.0,23.7,0.7,162703-1-0-0.wav,1,synthetic_insertion_interval,siren,42

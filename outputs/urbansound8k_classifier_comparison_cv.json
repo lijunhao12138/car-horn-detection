@@ -1,0 +1,394 @@
+{
+  "method": "三个分类器使用相同的 0.5 秒窗口和现有 26 维 MFCC 统计特征；严格按 UrbanSound8K fold 留一测试；分类门槛均为各模型默认 0.50。此报告只比较窗口级结果，尚未替换演示模型。",
+  "window_seconds": 0.5,
+  "feature_dimensions": 26,
+  "folds": [
+    {
+      "model": "logistic_regression",
+      "fold": 1,
+      "precision": 0.2474,
+      "recall": 0.9556,
+      "f1": 0.393,
+      "false_positive": 721,
+      "false_negative": 11
+    },
+    {
+      "model": "logistic_regression",
+      "fold": 2,
+      "precision": 0.3413,
+      "recall": 0.9561,
+      "f1": 0.5031,
+      "false_positive": 631,
+      "false_negative": 15
+    },
+    {
+      "model": "logistic_regression",
+      "fold": 3,
+      "precision": 0.6625,
+      "recall": 0.9788,
+      "f1": 0.7901,
+      "false_positive": 188,
+      "false_negative": 8
+    },
+    {
+      "model": "logistic_regression",
+      "fold": 4,
+      "precision": 0.3588,
+      "recall": 0.5426,
+      "f1": 0.4319,
+      "false_positive": 638,
+      "false_negative": 301
+    },
+    {
+      "model": "logistic_regression",
+      "fold": 5,
+      "precision": 0.5859,
+      "recall": 0.9092,
+      "f1": 0.7126,
+      "false_positive": 778,
+      "false_negative": 110
+    },
+    {
+      "model": "logistic_regression",
+      "fold": 6,
+      "precision": 0.2224,
+      "recall": 0.8929,
+      "f1": 0.3561,
+      "false_positive": 612,
+      "false_negative": 21
+    },
+    {
+      "model": "logistic_regression",
+      "fold": 7,
+      "precision": 0.5569,
+      "recall": 0.7136,
+      "f1": 0.6256,
+      "false_positive": 113,
+      "false_negative": 57
+    },
+    {
+      "model": "logistic_regression",
+      "fold": 8,
+      "precision": 0.232,
+      "recall": 0.9378,
+      "f1": 0.3719,
+      "false_positive": 649,
+      "false_negative": 13
+    },
+    {
+      "model": "logistic_regression",
+      "fold": 9,
+      "precision": 0.4063,
+      "recall": 0.8343,
+      "f1": 0.5465,
+      "false_positive": 206,
+      "false_negative": 28
+    },
+    {
+      "model": "logistic_regression",
+      "fold": 10,
+      "precision": 0.3357,
+      "recall": 0.7532,
+      "f1": 0.4644,
+      "false_positive": 471,
+      "false_negative": 78
+    },
+    {
+      "model": "extra_trees",
+      "fold": 1,
+      "precision": 0.981,
+      "recall": 0.625,
+      "f1": 0.7635,
+      "false_positive": 3,
+      "false_negative": 93
+    },
+    {
+      "model": "extra_trees",
+      "fold": 2,
+      "precision": 0.9375,
+      "recall": 0.7018,
+      "f1": 0.8027,
+      "false_positive": 16,
+      "false_negative": 102
+    },
+    {
+      "model": "extra_trees",
+      "fold": 3,
+      "precision": 0.9288,
+      "recall": 0.7268,
+      "f1": 0.8155,
+      "false_positive": 21,
+      "false_negative": 103
+    },
+    {
+      "model": "extra_trees",
+      "fold": 4,
+      "precision": 0.9637,
+      "recall": 0.3632,
+      "f1": 0.5276,
+      "false_positive": 9,
+      "false_negative": 419
+    },
+    {
+      "model": "extra_trees",
+      "fold": 5,
+      "precision": 0.9837,
+      "recall": 0.597,
+      "f1": 0.7431,
+      "false_positive": 12,
+      "false_negative": 488
+    },
+    {
+      "model": "extra_trees",
+      "fold": 6,
+      "precision": 0.5417,
+      "recall": 0.7959,
+      "f1": 0.6446,
+      "false_positive": 132,
+      "false_negative": 40
+    },
+    {
+      "model": "extra_trees",
+      "fold": 7,
+      "precision": 0.9196,
+      "recall": 0.5176,
+      "f1": 0.6624,
+      "false_positive": 9,
+      "false_negative": 96
+    },
+    {
+      "model": "extra_trees",
+      "fold": 8,
+      "precision": 0.663,
+      "recall": 0.8565,
+      "f1": 0.7474,
+      "false_positive": 91,
+      "false_negative": 30
+    },
+    {
+      "model": "extra_trees",
+      "fold": 9,
+      "precision": 0.8905,
+      "recall": 0.7219,
+      "f1": 0.7974,
+      "false_positive": 15,
+      "false_negative": 47
+    },
+    {
+      "model": "extra_trees",
+      "fold": 10,
+      "precision": 0.9298,
+      "recall": 0.5032,
+      "f1": 0.653,
+      "false_positive": 12,
+      "false_negative": 157
+    },
+    {
+      "model": "hist_gradient_boosting",
+      "fold": 1,
+      "precision": 0.8852,
+      "recall": 0.9637,
+      "f1": 0.9228,
+      "false_positive": 31,
+      "false_negative": 9
+    },
+    {
+      "model": "hist_gradient_boosting",
+      "fold": 2,
+      "precision": 0.5899,
+      "recall": 0.9211,
+      "f1": 0.7192,
+      "false_positive": 219,
+      "false_negative": 27
+    },
+    {
+      "model": "hist_gradient_boosting",
+      "fold": 3,
+      "precision": 0.5431,
+      "recall": 0.9523,
+      "f1": 0.6917,
+      "false_positive": 302,
+      "false_negative": 18
+    },
+    {
+      "model": "hist_gradient_boosting",
+      "fold": 4,
+      "precision": 0.4855,
+      "recall": 0.5091,
+      "f1": 0.497,
+      "false_positive": 355,
+      "false_negative": 323
+    },
+    {
+      "model": "hist_gradient_boosting",
+      "fold": 5,
+      "precision": 0.732,
+      "recall": 0.8662,
+      "f1": 0.7935,
+      "false_positive": 384,
+      "false_negative": 162
+    },
+    {
+      "model": "hist_gradient_boosting",
+      "fold": 6,
+      "precision": 0.2538,
+      "recall": 0.9337,
+      "f1": 0.3991,
+      "false_positive": 538,
+      "false_negative": 13
+    },
+    {
+      "model": "hist_gradient_boosting",
+      "fold": 7,
+      "precision": 0.559,
+      "recall": 0.809,
+      "f1": 0.6612,
+      "false_positive": 127,
+      "false_negative": 38
+    },
+    {
+      "model": "hist_gradient_boosting",
+      "fold": 8,
+      "precision": 0.2289,
+      "recall": 0.9474,
+      "f1": 0.3687,
+      "false_positive": 667,
+      "false_negative": 11
+    },
+    {
+      "model": "hist_gradient_boosting",
+      "fold": 9,
+      "precision": 0.5522,
+      "recall": 0.8757,
+      "f1": 0.6773,
+      "false_positive": 120,
+      "false_negative": 21
+    },
+    {
+      "model": "hist_gradient_boosting",
+      "fold": 10,
+      "precision": 0.5419,
+      "recall": 0.7373,
+      "f1": 0.6247,
+      "false_positive": 197,
+      "false_negative": 83
+    }
+  ],
+  "overall": {
+    "logistic_regression": {
+      "precision": 0.396,
+      "recall": 0.8364,
+      "f1": 0.5375,
+      "true_negative": 38356,
+      "false_positive": 5007,
+      "false_negative": 642,
+      "true_positive": 3283
+    },
+    "extra_trees": {
+      "precision": 0.8801,
+      "recall": 0.5987,
+      "f1": 0.7127,
+      "true_negative": 43043,
+      "false_positive": 320,
+      "false_negative": 1575,
+      "true_positive": 2350
+    },
+    "hist_gradient_boosting": {
+      "precision": 0.5227,
+      "recall": 0.8204,
+      "f1": 0.6386,
+      "true_negative": 40423,
+      "false_positive": 2940,
+      "false_negative": 705,
+      "true_positive": 3220
+    }
+  },
+  "fit_seconds": {
+    "logistic_regression": 1.02,
+    "extra_trees": 17.32,
+    "hist_gradient_boosting": 18.49
+  },
+  "fold10_controlled_event_test": [
+    {
+      "model": "logistic_regression",
+      "matching_rule": "任意时间重叠后一对一匹配；匹配优先选择时间交并比最高的组合",
+      "truth_event_count": 3,
+      "detected_event_count": 3,
+      "matched_event_count": 3,
+      "missed_event_ids": [],
+      "false_positive_event_ids": [],
+      "duplicate_or_fragment_event_ids": [],
+      "event_precision": 1.0,
+      "event_recall": 1.0,
+      "matches": [
+        {
+          "truth_event_id": 1,
+          "detected_event_id": 1,
+          "iou": 1.0
+        },
+        {
+          "truth_event_id": 2,
+          "detected_event_id": 2,
+          "iou": 1.0
+        },
+        {
+          "truth_event_id": 3,
+          "detected_event_id": 3,
+          "iou": 1.0
+        }
+      ]
+    },
+    {
+      "model": "extra_trees",
+      "matching_rule": "任意时间重叠后一对一匹配；匹配优先选择时间交并比最高的组合",
+      "truth_event_count": 3,
+      "detected_event_count": 2,
+      "matched_event_count": 2,
+      "missed_event_ids": [
+        2
+      ],
+      "false_positive_event_ids": [],
+      "duplicate_or_fragment_event_ids": [],
+      "event_precision": 1.0,
+      "event_recall": 0.6667,
+      "matches": [
+        {
+          "truth_event_id": 1,
+          "detected_event_id": 1,
+          "iou": 0.8333
+        },
+        {
+          "truth_event_id": 3,
+          "detected_event_id": 2,
+          "iou": 0.6
+        }
+      ]
+    },
+    {
+      "model": "hist_gradient_boosting",
+      "matching_rule": "任意时间重叠后一对一匹配；匹配优先选择时间交并比最高的组合",
+      "truth_event_count": 3,
+      "detected_event_count": 2,
+      "matched_event_count": 2,
+      "missed_event_ids": [
+        2
+      ],
+      "false_positive_event_ids": [],
+      "duplicate_or_fragment_event_ids": [],
+      "event_precision": 1.0,
+      "event_recall": 0.6667,
+      "matches": [
+        {
+          "truth_event_id": 1,
+          "detected_event_id": 1,
+          "iou": 1.0
+        },
+        {
+          "truth_event_id": 3,
+          "detected_event_id": 2,
+          "iou": 1.0
+        }
+      ]
+    }
+  ]
+}

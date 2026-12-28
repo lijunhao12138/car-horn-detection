@@ -1,0 +1,167 @@
+[
+  {
+    "config_id": "logistic_regression:mfcc",
+    "model": "logistic_regression",
+    "feature_mode": "mfcc",
+    "development_folds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "note": "固定门槛诊断，使用开发折测试；Fold10 未参与。",
+    "rows": [
+      {
+        "threshold": 0.7,
+        "merge_gap": 0.5,
+        "recording_count": 27,
+        "duration_seconds": 810.0,
+        "truth_event_count": 81,
+        "detected_event_count": 87,
+        "matched_event_count": 55,
+        "missed_event_count": 26,
+        "merged_event_count": 0,
+        "false_positive_event_count": 32,
+        "duplicate_or_fragment_event_count": 0,
+        "false_alarm_count": 32,
+        "event_precision": 0.6322,
+        "event_recall": 0.679,
+        "event_f1": 0.6548,
+        "false_alarms_per_minute": 2.3704,
+        "count_exact_rate": 0.2963,
+        "mean_absolute_count_error": 0.963,
+        "mean_matched_iou": 0.7755,
+        "mean_onset_mae_seconds": 0.0957,
+        "mean_offset_mae_seconds": 0.1701,
+        "mean_fold_event_f1": 0.6473,
+        "worst_fold_event_f1": 0.4444,
+        "fold_event_f1": {
+          "1": 0.6364,
+          "2": 0.6316,
+          "3": 0.8571,
+          "4": 0.4444,
+          "5": 0.7,
+          "6": 0.5,
+          "7": 0.8889,
+          "8": 0.7059,
+          "9": 0.4615
+        }
+      }
+    ]
+  },
+  {
+    "config_id": "logistic_regression:mfcc_delta_spectral",
+    "model": "logistic_regression",
+    "feature_mode": "mfcc_delta_spectral",
+    "development_folds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "note": "固定门槛诊断，使用开发折测试；Fold10 未参与。",
+    "rows": [
+      {
+        "threshold": 0.7,
+        "merge_gap": 0.5,
+        "recording_count": 27,
+        "duration_seconds": 810.0,
+        "truth_event_count": 81,
+        "detected_event_count": 92,
+        "matched_event_count": 60,
+        "missed_event_count": 21,
+        "merged_event_count": 0,
+        "false_positive_event_count": 32,
+        "duplicate_or_fragment_event_count": 0,
+        "false_alarm_count": 32,
+        "event_precision": 0.6522,
+        "event_recall": 0.7407,
+        "event_f1": 0.6936,
+        "false_alarms_per_minute": 2.3704,
+        "count_exact_rate": 0.4815,
+        "mean_absolute_count_error": 0.7778,
+        "mean_matched_iou": 0.8345,
+        "mean_onset_mae_seconds": 0.1003,
+        "mean_offset_mae_seconds": 0.2093,
+        "mean_fold_event_f1": 0.6877,
+        "worst_fold_event_f1": 0.4211,
+        "fold_event_f1": {
+          "1": 0.6667,
+          "2": 0.6316,
+          "3": 0.9,
+          "4": 0.4211,
+          "5": 0.7368,
+          "6": 0.7273,
+          "7": 0.9,
+          "8": 0.7059,
+          "9": 0.5
+        }
+      }
+    ]
+  },
+  {
+    "config_id": "logistic_regression:logmel",
+    "model": "logistic_regression",
+    "feature_mode": "logmel",
+    "development_folds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "note": "固定门槛诊断，使用开发折测试；Fold10 未参与。",
+    "rows": [
+      {
+        "threshold": 0.7,
+        "merge_gap": 0.5,
+        "recording_count": 27,
+        "duration_seconds": 810.0,
+        "truth_event_count": 81,
+        "detected_event_count": 98,
+        "matched_event_count": 60,
+        "missed_event_count": 21,
+        "merged_event_count": 0,
+        "false_positive_event_count": 38,
+        "duplicate_or_fragment_event_count": 0,
+        "false_alarm_count": 38,
+        "event_precision": 0.6122,
+        "event_recall": 0.7407,
+        "event_f1": 0.6704,
+        "false_alarms_per_minute": 2.8148,
+        "count_exact_rate": 0.4074,
+        "mean_absolute_count_error": 1.1481,
+        "mean_matched_iou": 0.8123,
+        "mean_onset_mae_seconds": 0.1049,
+        "mean_offset_mae_seconds": 0.1744,
+        "mean_fold_event_f1": 0.6783,
+        "worst_fold_event_f1": 0.4545,
+        "fold_event_f1": {
+          "1": 0.6667,
+          "2": 0.7368,
+          "3": 0.9474,
+          "4": 0.4545,
+          "5": 0.64,
+          "6": 0.5714,
+          "7": 0.7059,
+          "8": 0.6316,
+          "9": 0.75
+        }
+      }
+    ]
+  }
+]

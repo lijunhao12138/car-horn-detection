@@ -156,7 +156,7 @@ def detect(
     threshold: float = 0.5,
     window_seconds: float = 1.0,
     hop_seconds: float = 0.25,
-    merge_gap: float = 0.65,
+    merge_gap: float = 0.4,
 ) -> pd.DataFrame:
     audio, sample_rate = read_wav_for_model(audio_path, SAMPLE_RATE)
     predictions = []
@@ -317,7 +317,7 @@ def main() -> None:
     parser.add_argument(
         "--merge-gap",
         type=float,
-        default=0.65,
+        default=0.4,
         help="相邻命中窗之间允许合并的最大间隔（秒）",
     )
     args = parser.parse_args()

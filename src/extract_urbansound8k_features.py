@@ -6,7 +6,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from audio_features import SAMPLE_RATE, extract_features, sliding_windows
+from audio_features import (
+    FEATURE_MODES,
+    SAMPLE_RATE,
+    extract_features,
+    feature_dimensions,
+    sliding_windows,
+)
 from prepare_urbansound8k import DEFAULT_DATA_HOME, DEFAULT_OUTPUT, build_manifest
 from wav_io import read_wav_for_model
 
@@ -21,6 +27,7 @@ def extract_dataset(
     manifest_path: Path,
     window_seconds: float,
     hop_seconds: float,
+    mode: str = "mfcc",
 ) -> tuple[np.ndarray, pd.DataFrame]:
     manifest = pd.read_csv(manifest_path)
     feature_rows: list[np.ndarray] = []
@@ -36,7 +43,7 @@ def extract_dataset(
             window_seconds=window_seconds,
             hop_seconds=hop_seconds,
         ):
-            feature_rows.append(extract_features(window, sample_rate))
+            feature_rows.append(extract_features(window, sample_rate, mode))
             window_rows.append(
                 {
                     "clip_id": int(clip["clip_id"]),
@@ -61,11 +68,31 @@ def main() -> None:
     )
     parser.add_argument("--data-home", type=Path, default=DEFAULT_DATA_HOME)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_OUTPUT)
-    parser.add_argument("--features", type=Path, default=DEFAULT_FEATURES)
-    parser.add_argument("--windows", type=Path, default=DEFAULT_WINDOWS)
+    parser.add_argument("--features", type=Path, default=None)
+    parser.add_argument("--windows", type=Path, default=None)
     parser.add_argument("--window-seconds", type=float, default=1.0)
     parser.add_argument("--hop-seconds", type=float, default=0.5)
+    parser.add_argument(
+        "--mode",
+        default="mfcc",
+        choices=sorted(FEATURE_MODES),
+        help="特征模式；mfcc 为原 26 维基线",
+    )
     args = parser.parse_args()
+    if args.features is None:
+        if args.mode == "mfcc":
+            args.features = DEFAULT_FEATURES
+        else:
+            args.features = (
+                ROOT / "outputs" / f"urbansound8k_features_{args.mode}.npz"
+            )
+    if args.windows is None:
+        if args.mode == "mfcc":
+            args.windows = DEFAULT_WINDOWS
+        else:
+            args.windows = (
+                ROOT / "outputs" / f"urbansound8k_feature_windows_{args.mode}.csv"
+            )
 
     if args.window_seconds <= 0 or args.hop_seconds <= 0:
         parser.error("分析窗长度和步长必须大于 0")
@@ -79,6 +106,7 @@ def main() -> None:
         args.manifest,
         args.window_seconds,
         args.hop_seconds,
+        args.mode,
     )
     args.features.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(args.features, features=features)
@@ -86,7 +114,11 @@ def main() -> None:
 
     print(f"特征缓存：{args.features}")
     print(f"窗口索引：{args.windows}")
-    print(f"特征矩阵形状：{features.shape}（每行 26 维：13 个 MFCC 均值 + 13 个标准差）")
+    print(
+        f"特征矩阵形状：{features.shape}"
+        f"（模式={args.mode}，每行 {feature_dimensions(args.mode)} 维："
+        f"{FEATURE_MODES[args.mode]['name']}）"
+    )
     print(f"窗口标签数量：\n{windows.groupby(['class', 'label']).size().to_string()}")
     print(f"Fold 覆盖：{sorted(windows['fold'].unique().tolist())}")
 

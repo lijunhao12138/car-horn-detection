@@ -1,0 +1,4 @@
+﻿event_id,start_time,end_time,duration,source_file,source_fold,truth_type,condition,seed
+1,5.0,7.5,2.5,71309-1-0-4.wav,8,synthetic_insertion_interval,engine,42
+2,14.0,14.9,0.9,138465-1-0-0.wav,8,synthetic_insertion_interval,engine,42
+3,23.0,23.7,0.7,49974-1-0-0.wav,8,synthetic_insertion_interval,engine,42

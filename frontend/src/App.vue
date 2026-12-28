@@ -14,7 +14,7 @@ const libraryPage = ref(0)
 const libraryLoading = ref(false)
 const events = ref([])
 const audioUrl = ref('/api/audio')
-const recordingName = ref('连续测试录音 · fold10')
+const recordingName = ref('最终验收录音 · Fold10')
 const recordingId = ref('demo:fold10')
 const isUploadedRecording = ref(false)
 const selectedFile = ref(null)
@@ -30,12 +30,14 @@ const error = ref('')
 const waveformData = ref([])
 const recordingClassName = ref('合成演示录音')
 const activeTab = ref('detect')
-const mergeGap = ref(0.65)
+const mergeGap = ref(0.4)
+const threshold = ref(0.5)
 const comparisonSamples = ref([])
 const comparisonCanvases = ref([])
 const comparisonLoading = ref(false)
-const metrics = ref([])
-const metricsLoading = ref(false)
+const experimentReport = ref(null)
+const experimentLoading = ref(false)
+const runtimeConfig = ref(null)
 let resizeObserver
 let animationFrame
 let libraryRequestId = 0
@@ -52,6 +54,10 @@ const timelineMarks = computed(() => {
   for (let mark = 0; mark < total; mark += step) marks.push(mark)
   marks.push(total)
   return marks
+})
+const fileTypeLabel = computed(() => {
+  const name = selectedFile.value?.name || (isUploadedRecording.value ? recordingName.value : '')
+  return /\.mp3$/i.test(name) ? 'MP3' : 'WAV'
 })
 
 function formatTime(seconds) {
@@ -175,22 +181,22 @@ async function loadComparison() {
 }
 
 async function loadMetrics() {
-  metricsLoading.value = true
+  experimentLoading.value = true
   try {
-    const response = await fetch('/api/metrics')
-    if (!response.ok) throw new Error('10 折结果读取失败')
-    metrics.value = await response.json()
+    const response = await fetch('/api/experiment-report')
+    if (!response.ok) throw new Error('实验结果读取失败')
+    experimentReport.value = await response.json()
   } catch (err) {
-    error.value = err.message || '10 折结果读取失败'
+    error.value = err.message || '公平实验结果读取失败'
   } finally {
-    metricsLoading.value = false
+    experimentLoading.value = false
   }
 }
 
 function selectTab(tab) {
   activeTab.value = tab
   if (tab === 'compare' && !comparisonSamples.value.length) loadComparison()
-  if (tab === 'results' && !metrics.value.length) loadMetrics()
+  if (tab === 'results' && !experimentReport.value) loadMetrics()
 }
 
 async function loadWaveform() {
@@ -360,7 +366,7 @@ async function runAnalysis(recordingRequest = null, file = null) {
     if (file) {
       isUploadedRecording.value = true
       recordingId.value = 'upload:local'
-      recordingClassName.value = '自选 WAV'
+      recordingClassName.value = /\.mp3$/i.test(file.name) ? '自选 MP3' : '自选 WAV'
     }
     const headers = {}
     let body
@@ -370,9 +376,16 @@ async function runAnalysis(recordingRequest = null, file = null) {
       body = file
     } else {
       headers['Content-Type'] = 'application/json'
-      body = JSON.stringify({ ...(recordingRequest || { recording_id: recordingId.value }), merge_gap: mergeGap.value })
+      body = JSON.stringify({
+        ...(recordingRequest || { recording_id: recordingId.value }),
+        merge_gap: mergeGap.value,
+        threshold: threshold.value,
+      })
     }
-    const response = await fetch(`/api/analyze?merge_gap=${encodeURIComponent(mergeGap.value)}`, { method: 'POST', headers, body })
+    const response = await fetch(
+      `/api/analyze?merge_gap=${encodeURIComponent(mergeGap.value)}&threshold=${encodeURIComponent(threshold.value)}`,
+      { method: 'POST', headers, body },
+    )
     if (!response.ok) {
       const result = await response.json()
       throw new Error(result.error || '音频分析失败')
@@ -449,6 +462,12 @@ function startWaveAnimation() {
 
 onMounted(async () => {
   try {
+    const configResponse = await fetch('/api/config')
+    if (configResponse.ok) {
+      runtimeConfig.value = await configResponse.json()
+      threshold.value = Number(runtimeConfig.value.threshold)
+      mergeGap.value = Number(runtimeConfig.value.merge_gap)
+    }
     const response = await fetch('/api/library?limit=30&offset=0')
     if (!response.ok) throw new Error('录音库读取失败')
     const library = await response.json()
@@ -491,7 +510,7 @@ onBeforeUnmount(() => {
       </a>
       <div class="top-meta">
         <span class="dataset-tag"><i></i> {{ recordingClassName }} · {{ isUploadedRecording ? '本地录音' : 'UrbanSound8K' }}</span>
-        <span class="model-tag">Fold10 留出模型</span>
+        <span class="model-tag">Fold1–9 训练 · Fold10 测试</span>
       </div>
     </header>
 
@@ -525,7 +544,7 @@ onBeforeUnmount(() => {
       </div>
       <div class="summary-item">
         <span class="summary-label">分析窗口</span>
-        <strong>0.5 <small>秒</small></strong>
+        <strong>{{ runtimeConfig?.window_seconds ?? 0.5 }} <small>秒</small></strong>
       </div>
       <div class="summary-item summary-note">
         <span class="summary-label">当前录音类别</span>
@@ -541,7 +560,7 @@ onBeforeUnmount(() => {
               <p class="eyebrow">PLAYBACK MONITOR</p>
               <h2>录音监测</h2>
             </div>
-            <span class="file-label"><span class="file-icon">WAV</span> {{ recordingName }}</span>
+            <span class="file-label"><span class="file-icon">{{ fileTypeLabel }}</span> {{ recordingName }}</span>
           </div>
 
           <div class="upload-bar">
@@ -570,6 +589,11 @@ onBeforeUnmount(() => {
             <span>事件间隔容忍：<strong>{{ Number(mergeGap).toFixed(2) }} 秒</strong></span>
             <input v-model.number="mergeGap" type="range" min="0" max="2" step="0.05" :disabled="analyzing" aria-label="鸣笛事件最小合并间隔" />
             <small>两段命中间隔不超过这个值时，会合并成同一次鸣笛。</small>
+          </label>
+          <label class="threshold-control">
+            <span>鸣笛判断门槛：<strong>{{ Number(threshold).toFixed(2) }}</strong></span>
+            <input v-model.number="threshold" type="range" min="0.01" max="0.99" step="0.01" :disabled="analyzing" aria-label="鸣笛判断概率门槛" />
+            <small>默认门槛由开发场景的事件级对照选定；检测前会过滤低于本段底噪约 8 dB 的安静窗。事件起止仍按 0.5 秒窗估计。</small>
           </label>
 
           <div class="waveform-wrap">
@@ -702,7 +726,7 @@ onBeforeUnmount(() => {
           <span class="note-mark">i</span>
           <div>
             <strong>实验说明</strong>
-            <p>当前使用 Fold10 留出模型（由 Fold1–9 训练）。Fold1–9 录音仅用于交互演示；要看未见样本效果，请筛选 Fold10。选择录音后逐窗分析，完成后可点击事件跳转回放。</p>
+            <p>当前模型由 Fold1–9 训练，Fold10 不参与训练；但 Fold10 在开发过程中被查看过，所以只作验收，不宣称无偏。选择录音后逐窗分析，完成后可点击事件跳转回放。</p>
           </div>
         </section>
 
@@ -715,7 +739,7 @@ onBeforeUnmount(() => {
       <p v-if="comparisonLoading" class="empty-state">正在读取并分析样本声音…</p>
       <div class="comparison-grid">
         <article v-for="(item, index) in comparisonSamples" :key="item.id" class="comparison-card">
-          <div class="comparison-card-heading"><span class="library-kind" :class="`kind-${item.class}`">{{ item.class_name }}</span><span>Fold {{ item.fold }}</span></div>
+          <div class="comparison-card-heading"><span class="library-kind" :class="`kind-${item.class}`">{{ item.class_name }}</span><span>{{ item.source_label || `Fold ${item.fold}` }}</span></div>
           <strong class="comparison-name">{{ item.name }}</strong>
           <audio controls preload="none" :src="item.audio_url"></audio>
           <h3>波形</h3>
@@ -728,30 +752,90 @@ onBeforeUnmount(() => {
     </section>
 
     <section v-show="activeTab === 'results'" class="info-view">
-      <div class="view-intro"><p class="eyebrow">TEN-FOLD CROSS VALIDATION</p><h2>10 组留一验证结果</h2><p>每次留出一组 Fold 测试，其余 9 组训练。这里展示鸣笛类别的精确率和召回率；数值来自窗口级分类统计。</p></div>
-      <p v-if="metricsLoading" class="empty-state">正在读取结果…</p>
-      <div v-else class="metrics-table-wrap">
-        <table class="metrics-table"><thead><tr><th>测试组</th><th>精确率</th><th>召回率</th><th>精确率图</th><th>召回率图</th></tr></thead>
-          <tbody><tr v-for="row in metrics" :key="row.fold"><th>Fold {{ row.fold }}</th><td>{{ (row.precision * 100).toFixed(1) }}%</td><td>{{ (row.recall * 100).toFixed(1) }}%</td><td><span class="metric-bar precision-bar" :style="{ width: `${row.precision * 100}%` }"></span></td><td><span class="metric-bar recall-bar" :style="{ width: `${row.recall * 100}%` }"></span></td></tr></tbody>
-        </table>
-      </div>
-      <div class="plain-note"><strong>整体结果：精确率 42.5%，召回率 84.8%。</strong>通俗地说，模型找到了不少鸣笛，但把其他声音误认成鸣笛的情况也偏多。另有一段 Fold10 受控混合录音，3 次都检出；这只是那段特定测试录音的事件级结果，不能代表真实道路录音或所有环境。</div>
+      <div class="view-intro"><p class="eyebrow">NESTED EVENT-LEVEL EVALUATION</p><h2>公平对照与最终测试</h2><p>开发阶段使用 Fold1–9：每个外层测试折都留出，门槛和合并间隔用训练折内部生成的验证混合录音选择。Fold10 在开发过程中已被查看，因此这里的 Fold10 结果只作课程验收，不宣称是无偏测试。窗口级指标仍基于整段弱标签；事件级指标基于受控混合录音的插入时间真值。</p></div>
+      <p v-if="experimentLoading" class="empty-state">正在读取结果…</p>
+      <template v-else-if="experimentReport">
+        <div class="plain-note" v-if="experimentReport.protocol">
+          <strong>测试协议：</strong>{{ experimentReport.protocol.fold10_role }} 事件真值来自 {{ experimentReport.protocol.event_test }} 这是一段合成受控测试，不是真实道路录音。
+        </div>
+
+        <div class="model-comparison-heading"><p class="eyebrow">DEVELOPMENT FOLDS 1–9</p><h3>模型与特征对照</h3></div>
+        <div class="metrics-table-wrap" v-if="experimentReport.development?.configs?.length">
+          <table class="metrics-table classifier-table">
+            <thead><tr><th>配置</th><th>门槛</th><th>窗口精确率</th><th>窗口召回率</th><th>事件精确率</th><th>事件召回率</th><th>事件 F1</th><th>误报/分钟</th><th>计数全对</th></tr></thead>
+            <tbody>
+              <tr v-for="row in experimentReport.development.configs" :key="row.id">
+                <th>{{ row.model_name }}<br><small>{{ row.feature_name }}</small></th>
+                <td>{{ Number(row.threshold.mean).toFixed(2) }}</td>
+                <td>{{ (row.window.precision * 100).toFixed(1) }}%</td>
+                <td>{{ (row.window.recall * 100).toFixed(1) }}%</td>
+                <td>{{ (row.event.event_precision * 100).toFixed(1) }}%</td>
+                <td>{{ (row.event.event_recall * 100).toFixed(1) }}%</td>
+                <td>{{ (row.event.event_f1 * 100).toFixed(1) }}%</td>
+                <td>{{ Number(row.event.false_alarms_per_minute).toFixed(2) }}</td>
+                <td>{{ (row.event.count_exact_rate * 100).toFixed(1) }}%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="plain-note">{{ experimentReport.development?.ranking_rule || experimentReport.ranking_rule }}</div>
+        <div class="plain-note" v-if="experimentReport.selection">
+          <strong>最终选择说明：</strong>{{ experimentReport.selection.why_logmel }}
+          {{ experimentReport.selection.fold10_history }}
+        </div>
+
+        <div class="model-comparison-heading" v-if="experimentReport.final"><p class="eyebrow">FROZEN FINAL TEST</p><h3>最终配置与 Fold10 事件测试</h3></div>
+        <div class="plain-note" v-if="experimentReport.final">
+          <strong>{{ experimentReport.final.model_name }} · {{ experimentReport.final.feature_name }}</strong>，门槛 {{ Number(experimentReport.final.threshold).toFixed(2) }}，合并间隔 {{ Number(experimentReport.final.merge_gap).toFixed(2) }} 秒。窗口级精确率/召回率为 {{ (experimentReport.final.window.precision * 100).toFixed(1) }}% / {{ (experimentReport.final.window.recall * 100).toFixed(1) }}%，它们仍来自弱标签，只能作为诊断。
+        </div>
+        <div class="plain-note" v-if="experimentReport.energy_gate">
+          <strong>静音尾音过滤：</strong>检测先按本段录音底噪过滤安静窗口，再应用概率门槛。该修复在开发选择之后加入，因此上方开发阶段表格保留加入前原值；最终 Fold10、验收录音和网页检测使用该门槛。事件边界仍受 0.5 秒窗口粒度限制。
+        </div>
+        <div class="metrics-table-wrap" v-if="experimentReport.final">
+          <table class="metrics-table classifier-table">
+            <thead><tr><th>Fold10 测试条件</th><th>真值事件</th><th>命中</th><th>事件精确率</th><th>事件召回率</th><th>事件 F1</th><th>误报事件</th><th>重复/碎片</th><th>计数误差</th></tr></thead>
+            <tbody>
+              <tr v-for="row in [experimentReport.final.event, ...Object.values(experimentReport.final.event_by_condition)]" :key="row.name || 'all'">
+                <th>{{ row.name || '全部条件' }}</th>
+                <td>{{ row.truth_event_count }}</td>
+                <td>{{ row.matched_event_count }}</td>
+                <td>{{ (row.event_precision * 100).toFixed(1) }}%</td>
+                <td>{{ (row.event_recall * 100).toFixed(1) }}%</td>
+                <td>{{ (row.event_f1 * 100).toFixed(1) }}%</td>
+                <td>{{ row.false_alarm_count }}</td>
+                <td>{{ row.duplicate_or_fragment_event_count }}</td>
+                <td>{{ row.mean_absolute_count_error ?? row.count_error }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="plain-note" v-if="experimentReport.final_demo">
+          <strong>新 30 秒验收录音：</strong>命中 {{ experimentReport.final_demo.matched_event_count }}/{{ experimentReport.final_demo.truth_event_count }}，误报 {{ experimentReport.final_demo.false_alarm_count }}，重复/碎片 {{ experimentReport.final_demo.duplicate_or_fragment_event_count }}。<template v-if="experimentReport.old_demo_under_final_model">旧 30 秒录音在最终模型下命中 {{ experimentReport.old_demo_under_final_model.matched_event_count }}/{{ experimentReport.old_demo_under_final_model.truth_event_count }}（保存在报告中作历史对照），因此验收改用按有效鸣笛段生成的新 Fold10 clean 录音。</template>
+        </div>
+        <div class="plain-note" v-if="experimentReport.real_road">
+          <strong>真实道路录音：</strong>{{ experimentReport.real_road.status === 'not_available' ? experimentReport.real_road.reason : '已单独评估；请查看真实道路报告。' }}
+        </div>
+        <div class="plain-note" v-if="experimentReport.limitations?.length">
+          <strong>边界：</strong>{{ experimentReport.limitations.join(' ') }}
+        </div>
+      </template>
+      <p v-else class="empty-state">暂无公平实验结果。请先运行 src/run_fair_experiments.py。</p>
     </section>
 
     <section v-show="activeTab === 'method'" class="info-view">
-      <div class="view-intro"><p class="eyebrow">DATA AND METHOD</p><h2>数据从哪里来，程序怎么判断？</h2><p>按课程要求保留 UrbanSound8K 官方 fold，避免把同一测试组混进训练。</p></div>
+      <div class="view-intro"><p class="eyebrow">DATA AND METHOD</p><h2>数据从哪里来，程序怎么判断？</h2><p>按课程要求保留 UrbanSound8K 官方 fold；模型与门槛使用训练折内部验证。Fold10 在开发过程中曾被查看，因此这里的 Fold10 结果只作验收，不宣称是无偏测试。</p></div>
       <div class="method-grid">
         <article><span class="method-number">01</span><h3>整理声音</h3><p>使用 3358 段录音：汽车鸣笛作为正样本；发动机怠速、警笛和空调作为负样本。读取时转成单声道、16 kHz，并保留 Fold1–Fold10。</p></article>
-        <article><span class="method-number">02</span><h3>提取特征</h3><p>每段音频切成短帧，计算 13 个 MFCC 系数；对分析窗口中的系数求平均值和标准差，组合成 26 个数字特征。</p></article>
-        <article><span class="method-number">03</span><h3>训练与验证</h3><p>每轮留出一个 Fold 测试，其余 9 个 Fold 训练鸣笛/非鸣笛分类器。报告十轮的精确率与召回率。</p></article>
-        <article><span class="method-number">04</span><h3>定位鸣笛事件</h3><p>用 0.5 秒分析窗口按 0.25 秒移动。连续命中窗口按上方设置的间隔合并，再给出开始、结束、时长、次数和置信分数。</p></article>
+        <article><span class="method-number">02</span><h3>提取特征</h3><p>基线是 13 个 MFCC 的均值和标准差（26 维）；另外对照了 MFCC 差分、频谱统计量和 40 维 log-mel 特征，最终采用哪一组由实验结果页的公平对照决定。</p></article>
+        <article><span class="method-number">03</span><h3>训练与验证</h3><p>模型由 Fold1–9 训练；开发阶段用受控混合录音比较特征、门槛和合并间隔，并报告窗口级与事件级漏检、误检、重复计数。Fold10 仅作验收，且开发过程中已被查看。</p></article>
+        <article><span class="method-number">04</span><h3>定位鸣笛事件</h3><p>用 0.5 秒分析窗口按 0.25 秒移动。连续命中窗口按上方设置的间隔合并，再给出开始、结束、时长、次数和置信分数；单个阳性窗也给最小持续时间。</p></article>
       </div>
-      <div class="plain-note"><strong>演示边界：</strong>30 秒验收录音由 Fold10 音频片段混合制作，含一次长鸣和两次短鸣；检测模型用 Fold1–9 训练。这是受控混合测试，不是真实道路实录，也不代表模型对任意实录都有同样表现。上传功能支持 WAV 文件，不是麦克风实时收音。</div>
+      <div class="plain-note"><strong>演示边界：</strong>30 秒验收录音由 Fold10 的音频片段混合制作，含一次长鸣和两次短鸣；模型用 Fold1–9 训练，但该演示录音在开发过程中曾被查看，所以 3/3 只代表这段录音，不是无偏的真实道路统计。受控混合不是真实道路实录；真实道路录音需另行采集和标注。</div>
     </section>
 
     <footer class="page-footer">
       <span>汽车鸣笛检测课程设计</span>
-      <span>MFCC 特征 · 逻辑回归 · 滑动窗口</span>
+      <span>Log-Mel 特征 · 逻辑回归 · 滑动窗口</span>
     </footer>
 
     <div v-if="libraryOpen" class="library-overlay" @click.self="libraryOpen = false">

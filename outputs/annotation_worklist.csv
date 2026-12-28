@@ -1,0 +1,64 @@
+﻿clip_id,slice_file_name,source_id,fold,class,duration_sec,audio_path,selection_reason
+87,57320-0-0-42.wav,57320,1,air_conditioner,4.0,audio/fold1/57320-0-0-42.wav,高误报负样本（按误报窗数和最大概率排序）
+106,175845-1-0-0.wav,175845,1,car_horn,0.738,audio/fold1/175845-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+107,175851-1-0-0.wav,175851,1,car_horn,1.44,audio/fold1/175851-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+111,179867-1-0-0.wav,179867,1,car_horn,0.54,audio/fold1/179867-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+113,19026-1-0-0.wav,19026,1,car_horn,1.038,audio/fold1/19026-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+114,24074-1-0-0.wav,24074,1,car_horn,4.0,audio/fold1/24074-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+197,176787-5-0-1.wav,176787,1,engine_idling,4.0,audio/fold1/176787-5-0-1.wav,高误报负样本（按误报窗数和最大概率排序）
+424,132073-1-5-0.wav,132073,2,car_horn,1.359,audio/fold2/132073-1-5-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+426,145577-1-0-0.wav,145577,2,car_horn,1.106,audio/fold2/145577-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+440,58202-1-0-0.wav,58202,2,car_horn,1.455,audio/fold2/58202-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+441,72567-1-0-0.wav,72567,2,car_horn,4.0,audio/fold2/72567-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+460,94401-1-0-0.wav,94401,2,car_horn,1.099,audio/fold2/94401-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+475,106015-5-0-2.wav,106015,2,engine_idling,4.0,audio/fold2/106015-5-0-2.wav,高误报负样本（按误报窗数和最大概率排序）
+562,102871-8-0-1.wav,102871,2,siren,4.0,audio/fold2/102871-8-0-1.wav,高误报负样本（按误报窗数和最大概率排序）
+759,174840-1-0-0.wav,174840,3,car_horn,2.98,audio/fold3/174840-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+762,176631-1-0-0.wav,176631,3,car_horn,1.978,audio/fold3/176631-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+764,179865-1-0-0.wav,179865,3,car_horn,1.33,audio/fold3/179865-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+772,199769-1-0-0.wav,199769,3,car_horn,4.0,audio/fold3/199769-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+792,9674-1-0-0.wav,9674,3,car_horn,4.0,audio/fold3/9674-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+803,112075-5-0-0.wav,112075,3,engine_idling,4.0,audio/fold3/112075-5-0-0.wav,高误报负样本（按误报窗数和最大概率排序）
+993,90014-8-0-2.wav,90014,3,siren,4.0,audio/fold3/90014-8-0-2.wav,高误报负样本（按误报窗数和最大概率排序）
+1052,166942-0-0-15.wav,166942,4,air_conditioner,4.0,audio/fold4/166942-0-0-15.wav,高误报负样本（按误报窗数和最大概率排序）
+1125,161010-1-3-0.wav,161010,4,car_horn,2.36,audio/fold4/161010-1-3-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+1136,187356-1-2-0.wav,187356,4,car_horn,4.0,audio/fold4/187356-1-2-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+1162,7389-1-3-4.wav,7389,4,car_horn,4.0,audio/fold4/7389-1-3-4.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+1172,7389-1-4-2.wav,7389,4,car_horn,4.0,audio/fold4/7389-1-4-2.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+1175,7389-1-4-5.wav,7389,4,car_horn,4.0,audio/fold4/7389-1-4-5.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+1216,144007-5-0-8.wav,144007,4,engine_idling,4.0,audio/fold4/144007-5-0-8.wav,高误报负样本（按误报窗数和最大概率排序）
+1453,100852-0-0-0.wav,100852,5,air_conditioner,4.0,audio/fold5/100852-0-0-0.wav,高误报负样本（按误报窗数和最大概率排序）
+1559,185436-1-3-0.wav,185436,5,car_horn,2.69,audio/fold5/185436-1-3-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+1565,26177-1-1-0.wav,26177,5,car_horn,1.17,audio/fold5/26177-1-1-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+1569,46391-1-0-0.wav,46391,5,car_horn,4.0,audio/fold5/46391-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+1576,71439-1-3-0.wav,71439,5,car_horn,0.55,audio/fold5/71439-1-3-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+1577,72259-1-0-0.wav,72259,5,car_horn,4.0,audio/fold5/72259-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+1791,156869-8-0-8.wav,156869,5,siren,4.0,audio/fold5/156869-8-0-8.wav,高误报负样本（按误报窗数和最大概率排序）
+1929,128465-1-0-0.wav,128465,6,car_horn,4.0,audio/fold6/128465-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+1944,162702-1-1-0.wav,162702,6,car_horn,0.846,audio/fold6/162702-1-1-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+1945,175848-1-0-0.wav,175848,6,car_horn,0.538,audio/fold6/175848-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+1955,68657-1-0-0.wav,68657,6,car_horn,0.745,audio/fold6/68657-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+1956,82317-1-0-0.wav,82317,6,car_horn,4.0,audio/fold6/82317-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+1977,111386-5-1-4.wav,111386,6,engine_idling,4.0,audio/fold6/111386-5-1-4.wav,高误报负样本（按误报窗数和最大概率排序）
+2092,135160-8-0-7.wav,135160,6,siren,4.0,audio/fold6/135160-8-0-7.wav,高误报负样本（按误报窗数和最大概率排序）
+2238,14524-1-0-0.wav,14524,7,car_horn,0.85,audio/fold7/14524-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+2248,183894-1-8-0.wav,183894,7,car_horn,1.09,audio/fold7/183894-1-8-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+2252,34241-1-2-0.wav,34241,7,car_horn,3.746,audio/fold7/34241-1-2-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+2253,83488-1-0-0.wav,83488,7,car_horn,0.58,audio/fold7/83488-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+2257,99812-1-0-0.wav,99812,7,car_horn,4.0,audio/fold7/99812-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+2329,209992-5-1-4.wav,209992,7,engine_idling,4.0,audio/fold7/209992-5-1-4.wav,高误报负样本（按误报窗数和最大概率排序）
+2413,107357-8-1-13.wav,107357,7,siren,4.0,audio/fold7/107357-8-1-13.wav,高误报负样本（按误报窗数和最大概率排序）
+2545,80589-0-0-1.wav,80589,8,air_conditioner,4.0,audio/fold8/80589-0-0-1.wav,高误报负样本（按误报窗数和最大概率排序）
+2549,107090-1-0-0.wav,107090,8,car_horn,0.599,audio/fold8/107090-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+2553,125520-1-2-0.wav,125520,8,car_horn,0.867,audio/fold8/125520-1-2-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+2554,125520-1-3-0.wav,125520,8,car_horn,0.868,audio/fold8/125520-1-3-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+2557,155283-1-0-0.wav,155283,8,car_horn,0.606,audio/fold8/155283-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+2567,71309-1-0-0.wav,71309,8,car_horn,4.0,audio/fold8/71309-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+2643,186935-5-0-0.wav,186935,8,engine_idling,4.0,audio/fold8/186935-5-0-0.wav,高误报负样本（按误报窗数和最大概率排序）
+2821,79089-0-0-115.wav,79089,9,air_conditioner,4.0,audio/fold9/79089-0-0-115.wav,高误报负样本（按误报窗数和最大概率排序）
+2853,180156-1-0-0.wav,180156,9,car_horn,2.357,audio/fold9/180156-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+2860,180156-1-4-0.wav,180156,9,car_horn,1.21,audio/fold9/180156-1-4-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+2862,180156-1-6-0.wav,180156,9,car_horn,3.905,audio/fold9/180156-1-6-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+2871,54187-1-0-0.wav,54187,9,car_horn,4.0,audio/fold9/54187-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+2876,73168-1-0-0.wav,73168,9,car_horn,0.657,audio/fold9/73168-1-0-0.wav,car_horn 时间级标注试点（按 fold 与来源分散）
+2950,39856-5-0-5.wav,39856,9,engine_idling,4.0,audio/fold9/39856-5-0-5.wav,高误报负样本（按误报窗数和最大概率排序）

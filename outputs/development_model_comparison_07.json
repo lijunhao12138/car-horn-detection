@@ -1,0 +1,222 @@
+[
+  {
+    "config_id": "logistic_regression:logmel",
+    "model": "logistic_regression",
+    "feature_mode": "logmel",
+    "development_folds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "note": "固定门槛诊断，使用开发折测试；Fold10 未参与。",
+    "rows": [
+      {
+        "threshold": 0.7,
+        "merge_gap": 0.5,
+        "recording_count": 27,
+        "duration_seconds": 810.0,
+        "truth_event_count": 81,
+        "detected_event_count": 98,
+        "matched_event_count": 60,
+        "missed_event_count": 21,
+        "merged_event_count": 0,
+        "false_positive_event_count": 38,
+        "duplicate_or_fragment_event_count": 0,
+        "false_alarm_count": 38,
+        "event_precision": 0.6122,
+        "event_recall": 0.7407,
+        "event_f1": 0.6704,
+        "false_alarms_per_minute": 2.8148,
+        "count_exact_rate": 0.4074,
+        "mean_absolute_count_error": 1.1481,
+        "mean_matched_iou": 0.8123,
+        "mean_onset_mae_seconds": 0.1049,
+        "mean_offset_mae_seconds": 0.1744,
+        "mean_fold_event_f1": 0.6783,
+        "worst_fold_event_f1": 0.4545,
+        "fold_event_f1": {
+          "1": 0.6667,
+          "2": 0.7368,
+          "3": 0.9474,
+          "4": 0.4545,
+          "5": 0.64,
+          "6": 0.5714,
+          "7": 0.7059,
+          "8": 0.6316,
+          "9": 0.75
+        }
+      }
+    ]
+  },
+  {
+    "config_id": "extra_trees:logmel",
+    "model": "extra_trees",
+    "feature_mode": "logmel",
+    "development_folds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "note": "固定门槛诊断，使用开发折测试；Fold10 未参与。",
+    "rows": [
+      {
+        "threshold": 0.7,
+        "merge_gap": 0.5,
+        "recording_count": 27,
+        "duration_seconds": 810.0,
+        "truth_event_count": 81,
+        "detected_event_count": 17,
+        "matched_event_count": 10,
+        "missed_event_count": 71,
+        "merged_event_count": 0,
+        "false_positive_event_count": 7,
+        "duplicate_or_fragment_event_count": 0,
+        "false_alarm_count": 7,
+        "event_precision": 0.5882,
+        "event_recall": 0.1235,
+        "event_f1": 0.2041,
+        "false_alarms_per_minute": 0.5185,
+        "count_exact_rate": 0.0,
+        "mean_absolute_count_error": 2.4444,
+        "mean_matched_iou": 0.5113,
+        "mean_onset_mae_seconds": 0.575,
+        "mean_offset_mae_seconds": 0.46,
+        "mean_fold_event_f1": 0.1848,
+        "worst_fold_event_f1": 0.0,
+        "fold_event_f1": {
+          "1": 0.2,
+          "2": 0.0,
+          "3": 0.1818,
+          "4": 0.2,
+          "5": 0.0,
+          "6": 0.1818,
+          "7": 0.5,
+          "8": 0.4,
+          "9": 0.0
+        }
+      }
+    ]
+  },
+  {
+    "config_id": "hist_gradient_boosting:logmel",
+    "model": "hist_gradient_boosting",
+    "feature_mode": "logmel",
+    "development_folds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "note": "固定门槛诊断，使用开发折测试；Fold10 未参与。",
+    "rows": [
+      {
+        "threshold": 0.7,
+        "merge_gap": 0.5,
+        "recording_count": 27,
+        "duration_seconds": 810.0,
+        "truth_event_count": 81,
+        "detected_event_count": 61,
+        "matched_event_count": 36,
+        "missed_event_count": 45,
+        "merged_event_count": 0,
+        "false_positive_event_count": 25,
+        "duplicate_or_fragment_event_count": 0,
+        "false_alarm_count": 25,
+        "event_precision": 0.5902,
+        "event_recall": 0.4444,
+        "event_f1": 0.507,
+        "false_alarms_per_minute": 1.8519,
+        "count_exact_rate": 0.2222,
+        "mean_absolute_count_error": 1.037,
+        "mean_matched_iou": 0.8316,
+        "mean_onset_mae_seconds": 0.1094,
+        "mean_offset_mae_seconds": 0.1635,
+        "mean_fold_event_f1": 0.5016,
+        "worst_fold_event_f1": 0.2667,
+        "fold_event_f1": {
+          "1": 0.8,
+          "2": 0.375,
+          "3": 0.6,
+          "4": 0.3077,
+          "5": 0.4444,
+          "6": 0.2667,
+          "7": 0.6667,
+          "8": 0.625,
+          "9": 0.4286
+        }
+      }
+    ]
+  },
+  {
+    "config_id": "linear_svm:logmel",
+    "model": "linear_svm",
+    "feature_mode": "logmel",
+    "development_folds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "note": "固定门槛诊断，使用开发折测试；Fold10 未参与。",
+    "rows": [
+      {
+        "threshold": 0.7,
+        "merge_gap": 0.5,
+        "recording_count": 27,
+        "duration_seconds": 810.0,
+        "truth_event_count": 81,
+        "detected_event_count": 74,
+        "matched_event_count": 51,
+        "missed_event_count": 30,
+        "merged_event_count": 0,
+        "false_positive_event_count": 23,
+        "duplicate_or_fragment_event_count": 0,
+        "false_alarm_count": 23,
+        "event_precision": 0.6892,
+        "event_recall": 0.6296,
+        "event_f1": 0.6581,
+        "false_alarms_per_minute": 1.7037,
+        "count_exact_rate": 0.2593,
+        "mean_absolute_count_error": 1.0741,
+        "mean_matched_iou": 0.7975,
+        "mean_onset_mae_seconds": 0.117,
+        "mean_offset_mae_seconds": 0.2122,
+        "mean_fold_event_f1": 0.6582,
+        "worst_fold_event_f1": 0.5333,
+        "fold_event_f1": {
+          "1": 0.6,
+          "2": 0.5556,
+          "3": 1.0,
+          "4": 0.5333,
+          "5": 0.5714,
+          "6": 0.625,
+          "7": 0.8,
+          "8": 0.6667,
+          "9": 0.5714
+        }
+      }
+    ]
+  }
+]

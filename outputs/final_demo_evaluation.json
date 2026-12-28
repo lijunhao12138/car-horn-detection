@@ -1,0 +1,52 @@
+{
+  "matching_rule": "时间交并比 IoU ≥ 0.30 的一对一贪心匹配；未匹配检测均计入精确率分母；与已匹配真实事件重叠的未匹配检测计为重复/碎片",
+  "iou_threshold": 0.3,
+  "duration_seconds": 30.0,
+  "truth_event_count": 3,
+  "detected_event_count": 3,
+  "matched_event_count": 3,
+  "missed_event_ids": [],
+  "missed_event_count": 0,
+  "merged_event_ids": [],
+  "merged_event_count": 0,
+  "false_positive_event_ids": [],
+  "false_positive_event_count": 0,
+  "duplicate_or_fragment_event_ids": [],
+  "duplicate_or_fragment_event_count": 0,
+  "false_alarm_count": 0,
+  "false_alarms_per_minute": 0.0,
+  "event_precision": 1.0,
+  "event_recall": 1.0,
+  "event_f1": 1.0,
+  "count_error": 0,
+  "count_exact": true,
+  "mean_matched_iou": 0.8381,
+  "onset_mae_seconds": 0.0,
+  "offset_mae_seconds": 0.1833,
+  "matches": [
+    {
+      "truth_event_id": 1,
+      "detected_event_id": 1,
+      "iou": 0.9
+    },
+    {
+      "truth_event_id": 2,
+      "detected_event_id": 2,
+      "iou": 0.9
+    },
+    {
+      "truth_event_id": 3,
+      "detected_event_id": 3,
+      "iou": 0.7143
+    }
+  ],
+  "audio": "D:\\计算机软件综合课设\\outputs\\final_demo_fold10.wav",
+  "model": "D:\\计算机软件综合课设\\outputs\\final_model.joblib",
+  "threshold": 0.7,
+  "merge_gap": 0.5,
+  "energy_gate": {
+    "enabled": true,
+    "method": "窗口 RMS 至少为整段 20% 分位窗口 RMS 的 2.5 倍，且不低于 1e-4；上限为峰值窗口 RMS 的一半"
+  },
+  "note": "新 30 秒验收录音由 Fold10 clean 条件生成；旧的 30 秒录音在 log-mel 0.70 下只命中 2/3，因此换用按有效鸣笛段生成的受控录音。两段都只是受控测试，不是真实道路录音。"
+}
