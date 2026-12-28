@@ -13,3 +13,4 @@ outputs/urbansound8k_download_progress.json
 outputs/urbansound8k_selected_download_progress.json
 outputs/urbansound8k_progress.js
 outputs/urbansound8k_selected_progress.js
+outputs/uploaded_audio/

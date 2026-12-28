@@ -3,15 +3,89 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import time
+import uuid
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
+
+import joblib
+
+from audio_features import SAMPLE_RATE, extract_features, sliding_windows
+from wav_io import read_wav_for_model
 
 
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND_DIST = ROOT / "frontend" / "dist"
 AUDIO_PATH = ROOT / "outputs" / "continuous_test_fold10.wav"
 EVENTS_PATH = ROOT / "outputs" / "continuous_test_fold10_detections_0p5s.csv"
+MODEL_PATH = ROOT / "outputs" / "urbansound8k_fold10_model_0p5s.joblib"
+UPLOAD_DIR = ROOT / "outputs" / "uploaded_audio"
+MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+UPLOADS: dict[str, Path] = {}
+DATA_HOME = ROOT / "data" / "urbansound8k_selected"
+CLASS_NAMES = {
+    "car_horn": "汽车鸣笛",
+    "engine_idling": "发动机怠速",
+    "siren": "警笛",
+    "air_conditioner": "空调",
+}
+MODEL = None
+LIBRARY: dict[str, dict] = {}
+
+
+def load_library() -> None:
+    LIBRARY["demo:fold10"] = {
+        "id": "demo:fold10",
+        "name": AUDIO_PATH.name,
+        "class": "demo",
+        "class_name": "合成演示录音",
+        "fold": 10,
+        "audio_url": "/api/audio",
+    }
+    metadata_path = DATA_HOME / "metadata" / "UrbanSound8K.csv"
+    if not metadata_path.is_file():
+        return
+    with metadata_path.open("r", encoding="utf-8-sig", newline="") as handle:
+        for row in csv.DictReader(handle):
+            class_name = row.get("class", "")
+            if class_name not in CLASS_NAMES:
+                continue
+            fold = int(row["fold"])
+            filename = row["slice_file_name"]
+            path = DATA_HOME / "audio" / f"fold{fold}" / filename
+            if not path.is_file():
+                continue
+            recording_id = f"fold{fold}/{filename}"
+            LIBRARY[recording_id] = {
+                "id": recording_id,
+                "name": filename,
+                "class": class_name,
+                "class_name": CLASS_NAMES[class_name],
+                "fold": fold,
+                "audio_url": f"/api/audio?recording={quote(recording_id, safe='')}",
+            }
+
+
+def resolve_recording(recording_id: str) -> Path | None:
+    if recording_id == "demo:fold10":
+        return AUDIO_PATH
+    item = LIBRARY.get(recording_id)
+    if item is None:
+        return None
+    return DATA_HOME / "audio" / f"fold{item['fold']}" / item["name"]
+
+
+def event_result(event_id: int, event: dict, window_seconds: float) -> dict:
+    start = max(0.0, event["start_time"] + window_seconds / 2)
+    end = max(start, event["end_time"] - window_seconds / 2)
+    return {
+        "event_id": event_id,
+        "start_time": round(start, 3),
+        "end_time": round(end, 3),
+        "duration": round(max(0.0, end - start), 3),
+        "score": round(event["score"], 4),
+    }
 
 
 class DemoHandler(SimpleHTTPRequestHandler):
@@ -21,17 +95,33 @@ class DemoHandler(SimpleHTTPRequestHandler):
     def do_GET(self) -> None:
         route = urlsplit(self.path).path
         if route == "/api/health":
-            self.send_json({"ok": True, "service": "horn-detection-demo"})
+            self.send_json(
+                {
+                    "ok": True,
+                    "service": "horn-detection-demo",
+                    "upload_enabled": MODEL is not None,
+                }
+            )
         elif route == "/api/events":
             self.send_events()
+        elif route == "/api/library":
+            self.send_library(urlsplit(self.path).query)
         elif route == "/api/audio":
-            self.send_audio()
+            self.send_audio(urlsplit(self.path).query)
+        elif route == "/api/metrics":
+            self.send_metrics()
         else:
             super().do_GET()
 
+    def do_POST(self) -> None:
+        if urlsplit(self.path).path != "/api/analyze":
+            self.send_json({"error": "不支持的请求地址"}, status=404)
+            return
+        self.analyze_upload()
+
     def do_HEAD(self) -> None:
         if urlsplit(self.path).path == "/api/audio":
-            self.send_audio(head_only=True)
+            self.send_audio(urlsplit(self.path).query, head_only=True)
         else:
             super().do_HEAD()
 
@@ -63,12 +153,36 @@ class DemoHandler(SimpleHTTPRequestHandler):
                 )
         self.send_json(rows)
 
-    def send_audio(self, head_only: bool = False) -> None:
-        if not AUDIO_PATH.is_file():
-            self.send_json({"error": f"测试录音不存在：{AUDIO_PATH}"}, status=404)
+    def send_metrics(self) -> None:
+        metrics_path = ROOT / "outputs" / "urbansound8k_cv_metrics.csv"
+        if not metrics_path.is_file():
+            self.send_json({"error": "10 折实验结果文件不存在"}, status=404)
+            return
+        with metrics_path.open("r", encoding="utf-8-sig", newline="") as handle:
+            rows = [
+                {
+                    "fold": row["fold"],
+                    "precision": float(row["horn_precision"]),
+                    "recall": float(row["horn_recall"]),
+                }
+                for row in csv.DictReader(handle)
+                if row["fold"] != "overall"
+            ]
+        self.send_json(rows)
+
+    def send_audio(self, query: str = "", head_only: bool = False) -> None:
+        query_values = parse_qs(query)
+        session_id = query_values.get("session", [""])[0]
+        if session_id:
+            audio_path = UPLOADS.get(session_id)
+        else:
+            recording_id = query_values.get("recording", [""])[0]
+            audio_path = resolve_recording(recording_id) if recording_id else AUDIO_PATH
+        if audio_path is None or not audio_path.is_file():
+            self.send_json({"error": "录音不存在或上传会话已失效"}, status=404)
             return
 
-        file_size = AUDIO_PATH.stat().st_size
+        file_size = audio_path.stat().st_size
         start, end = 0, file_size - 1
         range_header = self.headers.get("Range")
         status = 200
@@ -97,7 +211,8 @@ class DemoHandler(SimpleHTTPRequestHandler):
 
         content_length = end - start + 1
         self.send_response(status)
-        self.send_header("Content-Type", "audio/wav")
+        content_type = "audio/mpeg" if audio_path.suffix.lower() == ".mp3" else "audio/wav"
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(content_length))
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Cache-Control", "no-cache")
@@ -105,7 +220,7 @@ class DemoHandler(SimpleHTTPRequestHandler):
             self.send_header("Content-Range", f"bytes {start}-{end}/{file_size}")
         self.end_headers()
         if not head_only:
-            with AUDIO_PATH.open("rb") as handle:
+            with audio_path.open("rb") as handle:
                 handle.seek(start)
                 remaining = content_length
                 while remaining:
@@ -114,6 +229,220 @@ class DemoHandler(SimpleHTTPRequestHandler):
                         break
                     self.wfile.write(chunk)
                     remaining -= len(chunk)
+
+    def analyze_upload(self) -> None:
+        if MODEL is None:
+            self.send_json(
+                {"error": "上传检测模型未加载，请先生成 0.5 秒 fold10 模型。"},
+                status=503,
+            )
+            return
+        try:
+            content_length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self.send_json({"error": "上传文件长度无效"}, status=400)
+            return
+        if content_length <= 0:
+            self.send_json({"error": "请选择 WAV 音频文件"}, status=400)
+            return
+        if content_length > MAX_UPLOAD_BYTES:
+            self.send_json({"error": "文件超过 100 MB，请选择较短的 WAV 录音"}, status=413)
+            return
+
+        try:
+            content_type = self.headers.get("Content-Type", "")
+            query = parse_qs(urlsplit(self.path).query)
+            try:
+                merge_gap = float(query.get("merge_gap", ["0.65"])[0])
+            except ValueError:
+                self.send_json({"error": "最小合并间隔必须是数字"}, status=400)
+                return
+            if not 0 <= merge_gap <= 3:
+                self.send_json({"error": "最小合并间隔必须在 0 到 3 秒之间"}, status=400)
+                return
+            audio_name = "自选 WAV 音频"
+            if content_type.startswith("application/json"):
+                request_data = json.loads(self.rfile.read(content_length))
+                recording_id = str(request_data.get("recording_id", ""))
+                merge_gap = float(request_data.get("merge_gap", merge_gap))
+                if not 0 <= merge_gap <= 3:
+                    self.send_json({"error": "最小合并间隔必须在 0 到 3 秒之间"}, status=400)
+                    return
+                audio_path = resolve_recording(recording_id)
+                item = LIBRARY.get(recording_id)
+                if audio_path is None or item is None or not audio_path.is_file():
+                    self.send_json({"error": "录音库中找不到这段音频"}, status=404)
+                    return
+                audio_name = item["name"]
+                audio_url = item["audio_url"]
+            else:
+                payload = self.rfile.read(content_length)
+                audio_name = unquote(self.headers.get("X-Filename", ""))
+                extension = Path(audio_name).suffix.lower()
+                if extension not in {".wav", ".mp3"}:
+                    self.send_json(
+                        {"error": "目前支持 WAV 和 MP3 格式，请选择 .wav 或 .mp3 音频。"},
+                        status=415,
+                    )
+                    return
+                session_id = uuid.uuid4().hex
+                UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+                audio_path = UPLOAD_DIR / f"{session_id}{extension}"
+                audio_path.write_bytes(payload)
+                UPLOADS[session_id] = audio_path
+                audio_url = f"/api/audio?session={session_id}"
+                if not audio_name:
+                    audio_name = f"自选音频{extension}"
+
+            self.stream_analysis(audio_path, audio_name, audio_url, merge_gap)
+        except Exception as exc:
+            if self.wfile.closed:
+                return
+            self.send_json({"error": f"无法读取这段音频，请确认文件是有效的 WAV。详细信息：{exc}"}, status=400)
+
+    def send_library(self, query: str) -> None:
+        params = parse_qs(query)
+        search = params.get("q", [""])[0].strip().casefold()
+        class_filter = params.get("class", ["all"])[0]
+        fold_filter = params.get("fold", ["all"])[0]
+        try:
+            limit = min(100, max(1, int(params.get("limit", ["30"])[0])))
+            offset = max(0, int(params.get("offset", ["0"])[0]))
+        except ValueError:
+            self.send_json({"error": "录音库分页参数无效"}, status=400)
+            return
+
+        items = list(LIBRARY.values())
+        if class_filter != "all":
+            items = [item for item in items if item["class"] == class_filter]
+        if fold_filter != "all":
+            items = [item for item in items if str(item["fold"]) == fold_filter]
+        if search:
+            items = [
+                item
+                for item in items
+                if search in item["name"].casefold()
+                or search in item["class_name"].casefold()
+            ]
+        class_priority = {
+            "demo": 0,
+            "car_horn": 1,
+            "siren": 2,
+            "engine_idling": 3,
+            "air_conditioner": 4,
+        }
+        items.sort(
+            key=lambda item: (
+                class_priority.get(item["class"], 99),
+                item["fold"],
+                item["name"],
+            )
+        )
+        total = len(items)
+        self.send_json(
+            {
+                "items": items[offset : offset + limit],
+                "total": total,
+                "classes": [
+                    {"id": key, "name": value}
+                    for key, value in CLASS_NAMES.items()
+                ],
+                "limit": limit,
+                "offset": offset,
+            }
+        )
+
+    def stream_analysis(
+        self,
+        audio_path: Path,
+        audio_name: str,
+        audio_url: str,
+        merge_gap: float = 0.65,
+    ) -> None:
+        audio_data, sample_rate = read_wav_for_model(audio_path, SAMPLE_RATE)
+        window_seconds = 0.5
+        hop_seconds = 0.25
+        windows = list(
+            sliding_windows(
+                audio_data,
+                sample_rate,
+                window_seconds=window_seconds,
+                hop_seconds=hop_seconds,
+            )
+        )
+        duration = len(audio_data) / sample_rate
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+
+        def emit(payload: dict) -> None:
+            self.wfile.write((json.dumps(payload, ensure_ascii=False) + "\n").encode("utf-8"))
+            self.wfile.flush()
+
+        emit(
+            {
+                "type": "start",
+                "name": audio_name,
+                "audio_url": audio_url,
+                "duration": duration,
+                "window_count": len(windows),
+            }
+        )
+        active_event = None
+        event_id = 0
+        visual_pause_budget = min(2.0, max(0.0, duration * 0.06))
+        visual_pause_used = 0.0
+        for index, (start, end, window) in enumerate(windows, start=1):
+            probability = float(
+                MODEL.predict_proba(extract_features(window, sample_rate)[None, :])[0, 1]
+            )
+            if probability >= 0.5:
+                if (
+                    active_event is None
+                    or start - active_event["last_positive_start"] > window_seconds + merge_gap
+                ):
+                    if active_event is not None:
+                        event_id += 1
+                        emit(
+                            {
+                                "type": "event",
+                                "event": event_result(event_id, active_event, window_seconds),
+                            }
+                        )
+                    active_event = {
+                        "start_time": start,
+                        "end_time": end,
+                        "last_positive_start": start,
+                        "score": probability,
+                    }
+                else:
+                    active_event["end_time"] = end
+                    active_event["last_positive_start"] = start
+                    active_event["score"] = max(active_event["score"], probability)
+            if index % 2 == 0 or index == len(windows):
+                emit(
+                    {
+                        "type": "progress",
+                        "current_time": end,
+                        "progress": index / max(1, len(windows)),
+                    }
+                )
+                # Give the interface a moment to render streamed progress updates.
+                pause = min(0.04, visual_pause_budget - visual_pause_used)
+                if pause > 0:
+                    time.sleep(pause)
+                    visual_pause_used += pause
+        if active_event is not None:
+            event_id += 1
+            emit(
+                {
+                    "type": "event",
+                    "event": event_result(event_id, active_event, window_seconds),
+                }
+            )
+        emit({"type": "complete", "event_count": event_id})
 
     def log_message(self, format: str, *args) -> None:
         print(f"[{self.log_date_time_string()}] {format % args}")
@@ -129,6 +458,15 @@ def main() -> None:
         raise FileNotFoundError(f"先生成检测结果：{EVENTS_PATH}")
     if not AUDIO_PATH.is_file():
         raise FileNotFoundError(f"先生成连续测试录音：{AUDIO_PATH}")
+    if not MODEL_PATH.is_file():
+        raise FileNotFoundError(
+            f"缺少上传分析模型：{MODEL_PATH}。"
+            "先用 0.5 秒特征运行 src/make_continuous_test.py 生成模型。"
+        )
+
+    global MODEL
+    MODEL = joblib.load(MODEL_PATH)
+    load_library()
 
     server = ThreadingHTTPServer((args.host, args.port), DemoHandler)
     print(f"本地 API 服务已启动：http://{args.host}:{args.port}/api/health")

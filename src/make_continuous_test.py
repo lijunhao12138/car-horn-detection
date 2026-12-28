@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 import joblib
@@ -22,6 +23,7 @@ WINDOWS = ROOT / "outputs" / "urbansound8k_feature_windows.csv"
 OUTPUT_AUDIO = ROOT / "outputs" / "continuous_test_fold10.wav"
 OUTPUT_TRUTH = ROOT / "outputs" / "continuous_test_fold10_truth.csv"
 OUTPUT_DETECTIONS = ROOT / "outputs" / "continuous_test_fold10_detections.csv"
+OUTPUT_EVALUATION = ROOT / "outputs" / "continuous_test_fold10_evaluation.json"
 OUTPUT_MODEL = ROOT / "outputs" / "urbansound8k_fold10_model.joblib"
 
 
@@ -154,6 +156,7 @@ def detect(
     threshold: float = 0.5,
     window_seconds: float = 1.0,
     hop_seconds: float = 0.25,
+    merge_gap: float = 0.65,
 ) -> pd.DataFrame:
     audio, sample_rate = read_wav_for_model(audio_path, SAMPLE_RATE)
     predictions = []
@@ -170,7 +173,6 @@ def detect(
             )
 
     # 合并相邻阳性窗；短负样本间隔不会拆成多次鸣笛。
-    merge_gap = 0.65
     events = []
     for item in predictions:
         if (
@@ -217,6 +219,84 @@ def detect(
     )
 
 
+def evaluate_events(truth: pd.DataFrame, detections: pd.DataFrame) -> dict:
+    """Match detected intervals to known inserted intervals, at most once each."""
+    candidate_matches = []
+    for truth_index, truth_event in truth.iterrows():
+        truth_start = float(truth_event["start_time"])
+        truth_end = float(truth_event["end_time"])
+        for detection_index, detection in detections.iterrows():
+            detection_start = float(detection["start_time"])
+            detection_end = float(detection["end_time"])
+            overlap = max(
+                0.0, min(truth_end, detection_end) - max(truth_start, detection_start)
+            )
+            if overlap <= 0:
+                continue
+            union = max(truth_end, detection_end) - min(truth_start, detection_start)
+            candidate_matches.append(
+                (overlap / union if union > 0 else 0.0, truth_index, detection_index)
+            )
+
+    matched_truth = set()
+    matched_detections = set()
+    pairs = []
+    for iou, truth_index, detection_index in sorted(candidate_matches, reverse=True):
+        if truth_index in matched_truth or detection_index in matched_detections:
+            continue
+        matched_truth.add(truth_index)
+        matched_detections.add(detection_index)
+        pairs.append(
+            {
+                "truth_event_id": int(truth.loc[truth_index, "event_id"]),
+                "detected_event_id": int(detections.loc[detection_index, "event_id"]),
+                "iou": round(iou, 4),
+            }
+        )
+
+    duplicate_detection_ids = []
+    false_positive_detection_ids = []
+    for detection_index, detection in detections.iterrows():
+        if detection_index in matched_detections:
+            continue
+        detection_start = float(detection["start_time"])
+        detection_end = float(detection["end_time"])
+        overlaps_truth = any(
+            min(float(row["end_time"]), detection_end)
+            > max(float(row["start_time"]), detection_start)
+            for _, row in truth.iterrows()
+        )
+        event_id = int(detection["event_id"])
+        if overlaps_truth:
+            duplicate_detection_ids.append(event_id)
+        else:
+            false_positive_detection_ids.append(event_id)
+
+    true_positives = len(pairs)
+    false_positives = len(duplicate_detection_ids) + len(false_positive_detection_ids)
+    missed_truth_ids = [
+        int(row["event_id"])
+        for index, row in truth.iterrows()
+        if index not in matched_truth
+    ]
+    return {
+        "matching_rule": "任意时间重叠后一对一匹配；匹配优先选择时间交并比最高的组合",
+        "truth_event_count": int(len(truth)),
+        "detected_event_count": int(len(detections)),
+        "matched_event_count": true_positives,
+        "missed_event_ids": missed_truth_ids,
+        "false_positive_event_ids": false_positive_detection_ids,
+        "duplicate_or_fragment_event_ids": duplicate_detection_ids,
+        "event_precision": round(
+            true_positives / (true_positives + false_positives), 4
+        )
+        if true_positives + false_positives
+        else 0.0,
+        "event_recall": round(true_positives / len(truth), 4) if len(truth) else 0.0,
+        "matches": sorted(pairs, key=lambda item: item["truth_event_id"]),
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="从指定留出 fold 制作 30 秒测试录音，并训练排除此 fold 的模型。"
@@ -229,10 +309,17 @@ def main() -> None:
     parser.add_argument("--audio", type=Path, default=None)
     parser.add_argument("--truth", type=Path, default=None)
     parser.add_argument("--detections", type=Path, default=None)
+    parser.add_argument("--evaluation", type=Path, default=None)
     parser.add_argument("--model", type=Path, default=None)
     parser.add_argument("--threshold", type=float, default=0.5)
     parser.add_argument("--window-seconds", type=float, default=1.0)
     parser.add_argument("--hop-seconds", type=float, default=0.25)
+    parser.add_argument(
+        "--merge-gap",
+        type=float,
+        default=0.65,
+        help="相邻命中窗之间允许合并的最大间隔（秒）",
+    )
     args = parser.parse_args()
 
     audio_path = args.audio or OUTPUT_AUDIO.with_name(
@@ -243,6 +330,9 @@ def main() -> None:
     )
     detection_path = args.detections or OUTPUT_DETECTIONS.with_name(
         f"continuous_test_fold{args.fold}_detections.csv"
+    )
+    evaluation_path = args.evaluation or OUTPUT_EVALUATION.with_name(
+        f"continuous_test_fold{args.fold}_evaluation.json"
     )
     model_path = args.model or OUTPUT_MODEL.with_name(
         f"urbansound8k_fold{args.fold}_model.joblib"
@@ -261,15 +351,35 @@ def main() -> None:
         args.threshold,
         args.window_seconds,
         args.hop_seconds,
+        args.merge_gap,
     )
     detection_path.parent.mkdir(parents=True, exist_ok=True)
     detections.to_csv(detection_path, index=False, encoding="utf-8-sig")
+    evaluation = evaluate_events(truth, detections)
+    evaluation["test_fold"] = args.fold
+    evaluation["training_folds"] = [
+        fold for fold in range(1, 11) if fold != args.fold
+    ]
+    evaluation_path.parent.mkdir(parents=True, exist_ok=True)
+    evaluation_path.write_text(
+        json.dumps(evaluation, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
 
     print(f"测试音频：{audio_path}")
     print(f"合成真值：\n{truth.to_string(index=False)}")
     print(f"检测结果：\n{detections.to_string(index=False)}")
-    print(f"模型仅使用 fold1-fold9 训练并保存为：{model_path}")
+    print(
+        "事件级对照："
+        f"命中 {evaluation['matched_event_count']}/{evaluation['truth_event_count']}，"
+        f"漏检 {len(evaluation['missed_event_ids'])}，"
+        f"误检 {len(evaluation['false_positive_event_ids'])}，"
+        f"重复或碎片事件 {len(evaluation['duplicate_or_fragment_event_ids'])}，"
+        f"精确率 {evaluation['event_precision']:.3f}，"
+        f"召回率 {evaluation['event_recall']:.3f}"
+    )
+    print(f"模型排除 fold{args.fold} 后训练并保存为：{model_path}")
     print(f"检测清单：{detection_path}")
+    print(f"事件级对照报告：{evaluation_path}")
 
 
 if __name__ == "__main__":
