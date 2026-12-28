@@ -1,0 +1,26 @@
+{
+  "dataset": "urbansound8k",
+  "classes": [
+    "car_horn",
+    "engine_idling",
+    "siren",
+    "air_conditioner"
+  ],
+  "dataset_version": "1.0",
+  "soundata_version": "1.0.1",
+  "data_home": "D:\\计算机软件综合课设\\data\\urbansound8k_selected",
+  "valid": true,
+  "clip_count_expected": 3358,
+  "missing_count": 0,
+  "invalid_checksum_count": 0,
+  "missing_files": {
+    "metadata": {},
+    "clips": {}
+  },
+  "invalid_checksums": {
+    "metadata": {},
+    "clips": {}
+  },
+  "validation_seconds": 9.77,
+  "checked_at": "2026-12-28T05:41:37.374177+00:00"
+}

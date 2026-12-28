@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import Iterable
 
 import numpy as np
@@ -20,6 +21,7 @@ def _mel_to_hz(mel: np.ndarray) -> np.ndarray:
     return 700.0 * (10.0 ** (mel / 2595.0) - 1.0)
 
 
+@lru_cache(maxsize=8)
 def _mel_filter_bank(sample_rate: int, n_fft: int, n_mels: int) -> np.ndarray:
     points = np.linspace(float(_hz_to_mel(0)), float(_hz_to_mel(sample_rate / 2)), n_mels + 2)
     hz_points = _mel_to_hz(points)
@@ -43,6 +45,7 @@ def _dct_type_ii(values: np.ndarray, n_output: int) -> np.ndarray:
     return basis @ values
 
 
+@lru_cache(maxsize=8)
 def _dct_matrix(n_input: int, n_output: int) -> np.ndarray:
     index = np.arange(n_input, dtype=np.float32)
     return np.cos(np.pi / n_input * (index[None, :] + 0.5) * np.arange(n_output)[:, None])

@@ -3,21 +3,29 @@ from __future__ import annotations
 import wave
 from pathlib import Path
 
+import librosa
 import numpy as np
+import soundfile as sf
 
 
 def read_wav(path: str | Path) -> tuple[np.ndarray, int]:
-    with wave.open(str(path), "rb") as wav:
-        channels = wav.getnchannels()
-        sample_width = wav.getsampwidth()
-        sample_rate = wav.getframerate()
-        frames = wav.readframes(wav.getnframes())
-    if sample_width != 2:
-        raise ValueError("当前版本只支持 16-bit PCM WAV")
-    data = np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
-    if channels > 1:
-        data = data.reshape(-1, channels).mean(axis=1)
-    return data.astype(np.float32), sample_rate
+    audio, sample_rate = sf.read(path, dtype="float32", always_2d=True)
+    mono = audio.mean(axis=1)
+    return mono.astype(np.float32, copy=False), int(sample_rate)
+
+
+def read_wav_for_model(
+    path: str | Path, target_sample_rate: int = 16_000
+) -> tuple[np.ndarray, int]:
+    if target_sample_rate <= 0:
+        raise ValueError("target_sample_rate 必须大于 0")
+
+    audio, sample_rate = read_wav(path)
+    if sample_rate != target_sample_rate:
+        audio = librosa.resample(
+            audio, orig_sr=sample_rate, target_sr=target_sample_rate
+        )
+    return np.asarray(audio, dtype=np.float32), target_sample_rate
 
 
 def write_wav(path: str | Path, audio: np.ndarray, sample_rate: int) -> None:

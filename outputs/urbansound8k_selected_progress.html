@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>UrbanSound8K 四类子集下载进度</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f3f6fb;
+  --ink: #10233e;
+  --muted: #65758c;
+  --line: #e5ecf6;
+  --blue: #2f6fed;
+  --blue-soft: #eef4ff;
+  --teal: #0f9f9a;
+  --amber: #e7901e;
+  --amber-soft: #fff4de;
+  --green: #1f9d6b;
+  --green-soft: #e9f8f1;
+  --red: #d64c4c;
+  --red-soft: #fff0f0;
+  --track: #e9eff8;
+  --card: #ffffff;
+}
+* { box-sizing: border-box; }
+html { min-width: 320px; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  background:
+    radial-gradient(900px 480px at 96% -12%, rgba(47, 111, 237, 0.13), transparent 62%),
+    radial-gradient(760px 420px at -4% 108%, rgba(15, 159, 154, 0.10), transparent 62%),
+    var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+.shell { max-width: 1200px; margin: 0 auto; padding: 36px 28px 28px; }
+.top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 28px;
+  margin-bottom: 22px;
+}
+.eyebrow {
+  color: var(--blue);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.19em;
+  margin-bottom: 8px;
+}
+h1 {
+  margin: 0 0 8px;
+  font-size: 36px;
+  line-height: 1.18;
+  letter-spacing: -0.035em;
+  font-weight: 800;
+}
+.subtitle { margin: 0; color: var(--muted); font-size: 13.5px; }
+.top-right { display: flex; flex-direction: column; align-items: flex-end; gap: 9px; flex-shrink: 0; }
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--blue-soft);
+  color: #1e4fc2;
+  border: 1px solid #dbe8ff;
+  font-size: 13px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.status[data-status="downloading"] .status-dot { animation: pulse 1.8s infinite; }
+.status[data-status="validating"] { color: #99620a; background: var(--amber-soft); border-color: #f7e3bf; }
+.status[data-status="validating"] .status-dot { animation: pulseAmber 1.8s infinite; }
+.status[data-status="complete"] { color: #146f4c; background: var(--green-soft); border-color: #ccefdf; }
+.status[data-status="invalid"],
+.status[data-status="failed"] { color: #a43535; background: var(--red-soft); border-color: #f4d3d3; }
+.status[data-status="stalled"] { color: #59697e; background: #eef2f7; border-color: #e0e7f0; }
+.updated { color: #8492a6; font-size: 11.5px; }
+.updated strong { color: #5f7188; font-weight: 600; }
+.card {
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(226, 234, 246, 0.95);
+  border-radius: 22px;
+  box-shadow: 0 14px 42px rgba(16, 35, 62, 0.058);
+}
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  padding: 25px 32px;
+  margin-bottom: 16px;
+}
+.ring-wrap { position: relative; width: 208px; height: 208px; flex: 0 0 208px; display: grid; place-items: center; }
+.ring { width: 208px; height: 208px; transform: rotate(-90deg); display: block; }
+.ring-track { fill: none; stroke: var(--track); stroke-width: 15; }
+.ring-progress {
+  fill: none;
+  stroke: url(#ringGradient);
+  stroke-width: 15;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ring-percent { font-size: 41px; line-height: 1; font-weight: 800; letter-spacing: -0.05em; }
+.ring-caption { margin-top: 8px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em; color: var(--muted); }
+.hero-info { flex: 1; min-width: 0; }
+.hero-kicker { font-size: 11px; font-weight: 800; color: #8090a5; letter-spacing: 0.14em; }
+.hero-files { margin-top: 4px; font-size: 32px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.2; }
+.hero-files .muted { color: var(--muted); font-size: 16px; font-weight: 550; letter-spacing: 0; }
+.hero-bytes { margin-top: 3px; color: var(--muted); font-size: 13px; }
+.hero-bytes strong { color: #354a63; font-weight: 700; }
+.overall-track { height: 10px; border-radius: 999px; background: var(--track); overflow: hidden; margin: 15px 0 13px; }
+.overall-fill {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--blue), #72a8ff);
+  transition: width 1s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #e6eef9;
+  background: #f4f8fe;
+  color: #52667f;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.chip.good { color: #126f4b; background: var(--green-soft); border-color: #ccefdf; }
+.chip.warn { color: #955f09; background: var(--amber-soft); border-color: #f9e3bc; }
+.chip.bad { color: #a63838; background: var(--red-soft); border-color: #f3d1d1; }
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+.stat { position: relative; padding: 17px 19px 15px; overflow: hidden; }
+.stat-icon {
+  width: 33px;
+  height: 33px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  color: var(--blue);
+  background: var(--blue-soft);
+  margin-bottom: 9px;
+}
+.stat-icon svg { width: 17px; height: 17px; }
+.stat-label { color: var(--muted); font-size: 11.5px; font-weight: 650; }
+.stat-value { margin-top: 1px; font-size: 24px; line-height: 1.25; font-weight: 800; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
+.stat-value small { margin-left: 3px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0; }
+.stat-value.bad { color: var(--red); }
+.stat-value.good { color: var(--green); }
+.stat-sub { min-height: 16px; margin-top: 2px; color: #8b98aa; font-size: 10.5px; line-height: 1.45; }
+.grid { display: grid; grid-template-columns: minmax(0, 1.72fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
+.panel { padding: 21px 24px 21px; }
+.panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; margin-bottom: 17px; }
+.panel h2 { margin: 0 0 3px; font-size: 16.5px; font-weight: 780; letter-spacing: -0.015em; }
+.panel p { margin: 0; color: var(--muted); font-size: 11.5px; }
+.panel-note { padding: 5px 10px; border-radius: 999px; background: #f3f7fd; color: #7f8da2; font-size: 10.5px; white-space: nowrap; }
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bar-row { display: flex; flex-direction: column; gap: 5px; }
+.bar-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 12px; }
+.bar-name { display: flex; align-items: center; gap: 6px; min-width: 0; color: #33475f; font-weight: 650; }
+.bar-name .en { color: #97a5b8; font-size: 10.5px; font-weight: 500; }
+.bar-name .project-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid #f9e4be;
+  background: var(--amber-soft);
+  color: #915c09;
+  font-size: 9px;
+  font-weight: 750;
+}
+.bar-numbers { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bar-numbers .done { color: #1c3350; font-weight: 750; }
+.bar-numbers .total { color: #8e9cb0; font-size: 10.5px; }
+.bar-numbers .pct { margin-left: 3px; color: #5f738c; font-size: 10.5px; font-weight: 650; }
+.bar-track { height: 7px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.bar-fill {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--blue), #6ca5ff);
+  transition: width 1s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.bar-row.highlight .bar-fill { background: linear-gradient(90deg, #e98c17, #f6bf5f); }
+.bar-row.highlight .bar-name { color: #8a5806; }
+.fold-panel .bars { gap: 7px; }
+.fold-row { display: flex; align-items: center; gap: 9px; font-size: 11.5px; }
+.fold-name { width: 43px; flex: none; color: #62758c; font-weight: 650; }
+.fold-track { flex: 1; height: 6px; border-radius: 999px; background: var(--track); overflow: hidden; }
+.fold-fill {
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--teal), #66d4ca);
+  transition: width 1s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.fold-count { width: 82px; flex: none; text-align: right; color: #8795a9; font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fold-row.active .fold-name, .fold-row.active .fold-count { color: #0c7c76; }
+.fold-row.active .fold-count { font-weight: 650; }
+.fold-row.done .fold-count { color: #5c8a84; }
+.footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 22px;
+  flex-wrap: wrap;
+  padding: 17px 4px 0;
+  color: #8492a6;
+  font-size: 10.5px;
+  line-height: 1.7;
+}
+.footer .right { text-align: right; }
+.footer a { color: var(--blue); text-decoration: none; font-weight: 600; }
+.footer a:hover { text-decoration: underline; }
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(47, 111, 237, 0.25); }
+  50% { box-shadow: 0 0 0 5px rgba(47, 111, 237, 0); }
+}
+@keyframes pulseAmber {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(231, 144, 30, 0.25); }
+  50% { box-shadow: 0 0 0 5px rgba(231, 144, 30, 0); }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.top, .hero, .stat, .panel { animation: rise 0.65s ease both; }
+.hero { animation-delay: 0.05s; }
+.stat:nth-child(1) { animation-delay: 0.1s; }
+.stat:nth-child(2) { animation-delay: 0.15s; }
+.stat:nth-child(3) { animation-delay: 0.2s; }
+.stat:nth-child(4) { animation-delay: 0.25s; }
+.grid .panel:nth-child(1) { animation-delay: 0.28s; }
+.grid .panel:nth-child(2) { animation-delay: 0.33s; }
+@media (max-width: 980px) {
+  .top { flex-direction: column; }
+  .top-right { align-items: flex-start; flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .hero { gap: 24px; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .shell { padding: 24px 14px 22px; }
+  h1 { font-size: 28px; }
+  .hero { flex-direction: column; padding: 22px 18px 20px; }
+  .hero-info { width: 100%; }
+  .ring-wrap { width: 184px; height: 184px; flex-basis: 184px; }
+  .ring { width: 184px; height: 184px; }
+  .stats { gap: 10px; }
+  .stat { padding: 14px 14px 12px; }
+  .stat-value { font-size: 20px; }
+  .panel { padding: 18px 16px; }
+  .bar-name .en { display: none; }
+  .footer .right { text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="top">
+    <div>
+      <div class="eyebrow">DATASET DOWNLOAD MONITOR</div>
+      <h1>UrbanSound8K 四类子集下载进度</h1>
+      <p class="subtitle">3,358 个 WAV + 1 个 CSV · 逐文件 MD5 校验 · soundata 最终复核</p>
+    </div>
+    <div class="top-right">
+      <div class="status" id="statusPill" data-status="downloading">
+        <span class="status-dot"></span>
+        <span id="statusText">下载中</span>
+      </div>
+      <div class="updated">最后更新 <strong id="updatedAt">--</strong> · <span id="refreshHint">每 60 秒刷新</span></div>
+    </div>
+  </header>
+
+  <section class="card hero" aria-label="总体下载进度">
+    <div class="ring-wrap">
+      <svg class="ring" viewBox="0 0 220 220" aria-hidden="true">
+        <defs>
+          <linearGradient id="ringGradient" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#2f6fed"></stop>
+            <stop offset="100%" stop-color="#12a5a0"></stop>
+          </linearGradient>
+        </defs>
+        <circle class="ring-track" cx="110" cy="110" r="92"></circle>
+        <circle class="ring-progress" id="ringProgress" cx="110" cy="110" r="92"></circle>
+      </svg>
+      <div class="ring-center">
+        <div class="ring-percent" id="percentText">0%</div>
+        <div class="ring-caption">总体完成度</div>
+      </div>
+    </div>
+    <div class="hero-info">
+      <div class="hero-kicker">DOWNLOAD PROGRESS</div>
+      <div class="hero-files"><span id="filesDone">0</span><span class="muted"> / <span id="filesTotal">8,733</span> 个文件</span></div>
+      <div class="hero-bytes"><strong id="gibDone">0.00</strong> GiB / <span id="gibTotal">6.60</span> GiB</div>
+      <div class="overall-track" role="progressbar" aria-label="总体下载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="overallTrack">
+        <div class="overall-fill" id="overallFill"></div>
+      </div>
+      <div class="chips">
+        <span class="chip">✓ 每个文件落盘前校验 MD5</span>
+        <span class="chip" id="validationChip">最终校验待执行</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="stats" aria-label="下载统计">
+    <article class="card stat">
+      <div class="stat-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5a8.3 8.3 0 1 1 15 0"></path><path d="M12 16l3.6-4.7"></path><circle cx="12" cy="16" r="1"></circle></svg>
+      </div>
+      <div class="stat-label">平均下载速度</div>
+      <div class="stat-value" id="rateValue">--<small>MiB/s</small></div>
+      <div class="stat-sub">累计平均，速度会随网络波动</div>
+    </article>
+    <article class="card stat">
+      <div class="stat-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.2"></circle><path d="M12 7.2v5.1l3.3 2"></path></svg>
+      </div>
+      <div class="stat-label">预计剩余时间</div>
+      <div class="stat-value" id="etaValue">计算中</div>
+      <div class="stat-sub" id="etaSub">下载完成后自动执行最终校验</div>
+    </article>
+    <article class="card stat">
+      <div class="stat-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.8 20.5 18.8H3.5L12 3.8z"></path><path d="M12 9.2v4.2"></path><circle cx="12" cy="16.1" r=".7" fill="currentColor" stroke="none"></circle></svg>
+      </div>
+      <div class="stat-label">失败文件</div>
+      <div class="stat-value" id="failedValue">0</div>
+      <div class="stat-sub">自动重试 5 次后仍失败的数量</div>
+    </article>
+    <article class="card stat">
+      <div class="stat-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2 19 6v5.2c0 4.5-2.8 7.8-7 9.2-4.2-1.4-7-4.7-7-9.2V6l7-2.8z"></path><path d="m8.8 11.9 2.2 2.2 4.2-4.4"></path></svg>
+      </div>
+      <div class="stat-label">最终校验</div>
+      <div class="stat-value" id="validationValue">待执行</div>
+      <div class="stat-sub" id="validationSub">soundata.validate()</div>
+    </article>
+  </section>
+
+  <section class="grid">
+    <article class="card panel">
+      <div class="panel-head">
+        <div>
+          <h2>按声音类别</h2>
+          <p>已下载文件数 / 该类别总数</p>
+        </div>
+        <div class="panel-note">4 类</div>
+      </div>
+      <div class="bars" id="classRows"></div>
+    </article>
+
+    <article class="card panel fold-panel">
+      <div class="panel-head">
+        <div>
+          <h2>按交叉验证折</h2>
+          <p>fold 1 → fold 10</p>
+        </div>
+        <div class="panel-note">官方划分</div>
+      </div>
+      <div class="bars" id="foldRows"></div>
+    </article>
+  </section>
+
+  <footer class="footer">
+    <div>数据源：Hugging Face 镜像 · 索引与校验：soundata 1.0.1 官方索引 · 每个文件落盘前核对 MD5</div>
+    <div class="right"><span id="footerRefresh">页面每 60 秒自动刷新</span> · <span id="reportLink">校验报告将在完成后生成</span></div>
+  </footer>
+</div>
+
+<script>window.US8K_PROGRESS = {
+  "generated_at": "2026-12-28T05:42:36.695525+00:00",
+  "status": "complete",
+  "ui": {
+    "title": "UrbanSound8K 四类子集下载进度",
+    "subtitle": "3,358 个 WAV + 1 个 CSV · 逐文件 MD5 校验 · soundata 最终复核",
+    "class_count": 4,
+    "html_name": "urbansound8k_selected_progress.html",
+    "js_name": "urbansound8k_selected_progress.js",
+    "validation_report": "urbansound8k_selected_validation.json"
+  },
+  "progress": {
+    "completed": 3359,
+    "total": 3359,
+    "audio_total": 3358,
+    "completed_bytes": 2686411078,
+    "total_bytes": 2686411078,
+    "rate_mib_s": 1.579,
+    "eta_minutes": 0.0,
+    "failed": 0,
+    "updated_at": "2026-12-28T05:41:27.318130+00:00"
+  },
+  "classes": [
+    {
+      "id": 0,
+      "key": "air_conditioner",
+      "label": "空调声",
+      "english": "air_conditioner",
+      "downloaded": 1000,
+      "total": 1000,
+      "highlight": false
+    },
+    {
+      "id": 1,
+      "key": "car_horn",
+      "label": "汽车鸣笛",
+      "english": "car_horn",
+      "downloaded": 429,
+      "total": 429,
+      "highlight": true
+    },
+    {
+      "id": 5,
+      "key": "engine_idling",
+      "label": "引擎怠速",
+      "english": "engine_idling",
+      "downloaded": 1000,
+      "total": 1000,
+      "highlight": false
+    },
+    {
+      "id": 8,
+      "key": "siren",
+      "label": "警笛",
+      "english": "siren",
+      "downloaded": 929,
+      "total": 929,
+      "highlight": false
+    }
+  ],
+  "folds": [
+    {
+      "fold": 1,
+      "downloaded": 318,
+      "total": 318
+    },
+    {
+      "fold": 2,
+      "downloaded": 333,
+      "total": 333
+    },
+    {
+      "fold": 3,
+      "downloaded": 369,
+      "total": 369
+    },
+    {
+      "fold": 4,
+      "downloaded": 432,
+      "total": 432
+    },
+    {
+      "fold": 5,
+      "downloaded": 376,
+      "total": 376
+    },
+    {
+      "fold": 6,
+      "downloaded": 309,
+      "total": 309
+    },
+    {
+      "fold": 7,
+      "downloaded": 311,
+      "total": 311
+    },
+    {
+      "fold": 8,
+      "downloaded": 298,
+      "total": 298
+    },
+    {
+      "fold": 9,
+      "downloaded": 303,
+      "total": 303
+    },
+    {
+      "fold": 10,
+      "downloaded": 309,
+      "total": 309
+    }
+  ],
+  "validation": {
+    "valid": true,
+    "missing_count": 0,
+    "invalid_checksum_count": 0,
+    "checked_at": "2026-12-28T05:41:37.374177+00:00",
+    "validation_seconds": 9.77
+  }
+};</script>
+<script>
+(function () {
+  "use strict";
+  var RING_RADIUS = 92;
+  var RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+  var timer = null;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch];
+    });
+  }
+  function fmtInt(value) { return Number(value || 0).toLocaleString("zh-CN"); }
+  function fmt1(value) { return Number(value || 0).toFixed(1); }
+  function fmt2(value) { return Number(value || 0).toFixed(2); }
+  function fmtTime(iso) {
+    if (!iso) return "--";
+    var date = new Date(iso);
+    if (isNaN(date.getTime())) return "--";
+    return date.toLocaleTimeString("zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  }
+  function fmtClock(iso) {
+    if (!iso) return "--";
+    var date = new Date(iso);
+    if (isNaN(date.getTime())) return "--";
+    return date.toLocaleTimeString("zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit" });
+  }
+  function statusText(status) {
+    return ({
+      downloading: "下载中",
+      validating: "正在执行最终校验",
+      complete: "下载与校验通过",
+      invalid: "校验未通过",
+      failed: "下载出现失败",
+      stalled: "进度暂时停滞"
+    })[status] || "下载中";
+  }
+  function setWidth(node, value) {
+    var clamped = Math.max(0, Math.min(100, Number(value) || 0));
+    node.style.width = clamped.toFixed(2) + "%";
+  }
+
+  function render(data) {
+    if (!data || !data.progress) return;
+    var progress = data.progress;
+    var total = Number(progress.total) || 0;
+    var completed = Number(progress.completed) || 0;
+    var percent = total > 0 ? (completed / total) * 100 : 0;
+    var safePercent = Math.max(0, Math.min(100, percent));
+    var totalBytes = Number(progress.total_bytes) || 0;
+    var completedBytes = Number(progress.completed_bytes) || 0;
+    var validation = data.validation;
+
+    $("statusPill").dataset.status = data.status || "downloading";
+    $("statusText").textContent = statusText(data.status);
+    $("updatedAt").textContent = fmtTime(data.generated_at);
+
+    var ring = $("ringProgress");
+    ring.style.strokeDasharray = RING_CIRCUMFERENCE.toFixed(2);
+    ring.style.strokeDashoffset = (RING_CIRCUMFERENCE * (1 - safePercent / 100)).toFixed(2);
+    $("percentText").textContent = safePercent >= 99.95 ? "100%" : fmt1(safePercent) + "%";
+    $("filesDone").textContent = fmtInt(completed);
+    $("filesTotal").textContent = fmtInt(total);
+    $("gibDone").textContent = fmt2(completedBytes / 1073741824);
+    $("gibTotal").textContent = fmt2(totalBytes / 1073741824);
+    setWidth($("overallFill"), safePercent);
+    $("overallTrack").setAttribute("aria-valuenow", safePercent.toFixed(1));
+
+    var rate = Number(progress.rate_mib_s) || 0;
+    $("rateValue").innerHTML = (rate > 0 ? fmt2(rate) : "--") + "<small>MiB/s</small>";
+
+    var eta = progress.eta_minutes;
+    var terminal = data.status === "complete" || data.status === "invalid";
+    if (terminal) {
+      $("etaValue").innerHTML = "0<small>分钟</small>";
+      $("etaSub").textContent = validation && validation.valid ? "最终校验已完成" : "最终校验未通过";
+    } else if (eta === null || eta === undefined || !isFinite(Number(eta))) {
+      $("etaValue").textContent = "估算中";
+      $("etaSub").textContent = "等待足够的下载数据";
+    } else {
+      var etaMinutes = Math.max(0, Math.round(Number(eta)));
+      $("etaValue").innerHTML = fmtInt(etaMinutes) + "<small>分钟</small>";
+      var end = new Date(Date.now() + Number(eta) * 60000);
+      $("etaSub").textContent = "预计 " + end.toLocaleTimeString("zh-CN", { hour12: false, hour: "2-digit", minute: "2-digit" }) + " 完成 · 随后自动校验";
+    }
+
+    var failed = Number(progress.failed) || 0;
+    $("failedValue").textContent = fmtInt(failed);
+    $("failedValue").className = "stat-value" + (failed > 0 ? " bad" : "");
+
+    var chip = $("validationChip");
+    var validationValue = $("validationValue");
+    var validationSub = $("validationSub");
+    if (validation) {
+      if (validation.valid) {
+        chip.className = "chip good";
+        chip.textContent = "soundata 校验通过";
+        validationValue.textContent = "通过";
+        validationValue.className = "stat-value good";
+        validationSub.textContent = "缺失 0 · 校验和错误 0";
+      } else {
+        chip.className = "chip bad";
+        chip.textContent = "soundata 校验未通过";
+        validationValue.textContent = "失败";
+        validationValue.className = "stat-value bad";
+        validationSub.textContent = "缺失 " + fmtInt(validation.missing_count) + " · 校验和错误 " + fmtInt(validation.invalid_checksum_count);
+      }
+    } else if (data.status === "validating") {
+      chip.className = "chip warn";
+      chip.textContent = "正在执行 soundata 最终校验";
+      validationValue.textContent = "校验中";
+      validationValue.className = "stat-value";
+      validationSub.textContent = "正在读取全部 " + fmtInt(progress.audio_total) + " 个 WAV";
+    } else {
+      chip.className = "chip";
+      chip.textContent = "最终校验待执行";
+      validationValue.textContent = "待执行";
+      validationValue.className = "stat-value";
+      validationSub.textContent = "soundata.validate()";
+    }
+
+    var classRows = (data.classes || []).map(function (item) {
+      var pct = item.total > 0 ? (item.downloaded / item.total) * 100 : 0;
+      return (
+        '<div class="bar-row' + (item.highlight ? " highlight" : "") + '">' +
+          '<div class="bar-top">' +
+            '<div class="bar-name"><span>' + esc(item.label) + '</span>' +
+              '<span class="en">' + esc(item.english) + '</span>' +
+              (item.highlight ? '<span class="project-tag">本项目关注</span>' : "") +
+            "</div>" +
+            '<div class="bar-numbers"><span class="done">' + fmtInt(item.downloaded) + '</span>' +
+              '<span class="total">/ ' + fmtInt(item.total) + '</span>' +
+              '<span class="pct">' + fmt1(pct) + '%</span></div>' +
+          "</div>" +
+          '<div class="bar-track"><div class="bar-fill" style="width:' + Math.max(0, Math.min(100, pct)).toFixed(2) + '%"></div></div>' +
+        "</div>"
+      );
+    }).join("");
+    $("classRows").innerHTML = classRows;
+
+    var foldRows = (data.folds || []).map(function (item) {
+      var pct = item.total > 0 ? (item.downloaded / item.total) * 100 : 0;
+      var active = item.downloaded > 0 && item.downloaded < item.total;
+      var done = item.total > 0 && item.downloaded >= item.total;
+      return (
+        '<div class="fold-row' + (active ? " active" : "") + (done ? " done" : "") + '">' +
+          '<span class="fold-name">fold ' + esc(item.fold) + "</span>" +
+          '<div class="fold-track"><div class="fold-fill" style="width:' + Math.max(0, Math.min(100, pct)).toFixed(2) + '%"></div></div>' +
+          '<span class="fold-count">' + fmtInt(item.downloaded) + " / " + fmtInt(item.total) + "</span>" +
+        "</div>"
+      );
+    }).join("");
+    $("foldRows").innerHTML = foldRows;
+
+    var reportLink = $("reportLink");
+    if (validation) {
+      reportLink.innerHTML = '<a href="' + esc(data.ui.validation_report) + '" target="_blank" rel="noopener">查看校验报告</a>';
+    } else {
+      reportLink.textContent = "校验报告将在完成后生成";
+    }
+
+    $("refreshHint").textContent = terminal ? "已停止刷新" : "每 60 秒刷新";
+    $("footerRefresh").textContent = terminal ? "自动刷新已停止" : "页面每 60 秒自动刷新";
+
+    if (terminal) {
+      if (timer) { clearInterval(timer); timer = null; }
+    } else if (!timer) {
+      timer = setInterval(reload, 60000);
+    }
+  }
+
+  function reload() {
+    var script = document.createElement("script");
+    script.src = "urbansound8k_selected_progress.js?t=" + Date.now();
+    script.onload = function () {
+      script.remove();
+      if (window.US8K_PROGRESS) render(window.US8K_PROGRESS);
+    };
+    script.onerror = function () { script.remove(); };
+    document.head.appendChild(script);
+  }
+
+  window.__applyProgress = render;
+  if (window.US8K_PROGRESS) render(window.US8K_PROGRESS);
+})();
+</script>
+</body>
+</html>

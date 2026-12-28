@@ -1,0 +1,12 @@
+{
+  "completed": 430,
+  "total": 430,
+  "failed": 0,
+  "completed_bytes": 188264142,
+  "downloaded_bytes": 157376642,
+  "rate_mib_s": 1.542,
+  "errors": [],
+  "updated_at": "2026-12-28T05:04:06.291683+00:00",
+  "total_bytes": null,
+  "eta_minutes": null
+}
