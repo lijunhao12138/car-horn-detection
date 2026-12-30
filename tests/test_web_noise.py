@@ -149,6 +149,25 @@ class WebDetectionTests(unittest.TestCase):
             with self.subTest(samples=length):
                 self.assertEqual(self.upload(np.zeros(length), "mfcc"), [])
 
+    def test_uploaded_mp3_is_decoded(self):
+        path = web.EXTERNAL_SIREN_PATH
+        if not path.is_file():
+            self.skipTest(f"Integration fixture missing: {path.name}")
+        rows = self.request(
+            "/api/analyze?" + urlencode({"model_id": "mfcc"}),
+            path.read_bytes(),
+            {"Content-Type": "audio/mpeg", "X-Filename": path.name},
+        )
+        self.assert_matches_offline(rows, path, "mfcc")
+
+    def test_upload_falls_back_when_primary_dir_is_unavailable(self):
+        primary = self.temp / "primary_is_a_file"
+        primary.write_text("not a directory", encoding="utf-8")
+        fallback = self.temp / "fallback_uploads"
+        with patch.multiple(web, UPLOAD_DIR=primary, FALLBACK_UPLOAD_DIR=fallback):
+            self.assertEqual(self.upload(np.zeros(self.rate), "mfcc"), [])
+        self.assertEqual(len(list(fallback.glob("*.wav"))), 1)
+
     def test_noise_and_quiet_tail_match_offline(self):
         white = np.random.default_rng(13).normal(0, 0.03, self.rate * 6)
         tail = self.demo[:10 * self.rate] * 1e-4

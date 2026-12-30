@@ -36,6 +36,7 @@ FINAL_REPORT_PATH = ROOT / "outputs" / "fair_experiment_report.json"
 NOISE_REPORT_PATH = ROOT / "outputs" / "noise_report.json"
 FINAL_DEMO_EVALUATION_PATH = ROOT / "outputs" / "final_demo_evaluation.json"
 UPLOAD_DIR = ROOT / "outputs" / "uploaded_audio"
+FALLBACK_UPLOAD_DIR = ROOT / "uploads"
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024
 UPLOADS: dict[str, Path] = {}
 DATA_HOME = ROOT / "data" / "urbansound8k_selected"
@@ -536,9 +537,16 @@ class DemoHandler(SimpleHTTPRequestHandler):
                     )
                     return
                 session_id = uuid.uuid4().hex
-                UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-                audio_path = UPLOAD_DIR / f"{session_id}{extension}"
-                audio_path.write_bytes(payload)
+                try:
+                    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+                    audio_path = UPLOAD_DIR / f"{session_id}{extension}"
+                    audio_path.write_bytes(payload)
+                except OSError:
+                    # 某些受沙箱影响的工作区会让项目内已存在的上传目录不可写；
+                    # 回退到项目根目录下可写的 uploads/，保证 WAV/MP3 上传仍可用。
+                    FALLBACK_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+                    audio_path = FALLBACK_UPLOAD_DIR / f"{session_id}{extension}"
+                    audio_path.write_bytes(payload)
                 UPLOADS[session_id] = audio_path
                 audio_url = f"/api/audio?session={session_id}"
                 if not audio_name:
@@ -556,7 +564,7 @@ class DemoHandler(SimpleHTTPRequestHandler):
         except Exception as exc:
             if self.wfile.closed:
                 return
-            self.send_json({"error": f"无法读取这段音频，请确认文件是有效的 WAV。详细信息：{exc}"}, status=400)
+            self.send_json({"error": f"无法处理这段音频，请确认文件是有效的 WAV 或 MP3。详细信息：{exc}"}, status=400)
 
     def send_library(self, query: str) -> None:
         params = parse_qs(query)
