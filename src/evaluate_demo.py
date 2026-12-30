@@ -56,9 +56,8 @@ def main() -> None:
     evaluation["threshold"] = artifact.threshold
     evaluation["merge_gap"] = artifact.merge_gap
     evaluation["note"] = (
-        "这是最终 log-mel 模型使用的 Fold10 30 秒受控混合验收录音。"
-        "旧 30 秒录音在该模型下只有 2/3，因此换用按有效鸣笛段生成的新录音；"
-        "Fold10 在开发过程中已被查看，所以 3/3 只代表这段录音，不是无偏的真实道路统计。"
+        f"特征模式为 {artifact.feature_mode}。Fold10 在开发过程中已被查看，"
+        "该受控混合录音用于课程验收，结果不能代表真实道路表现。"
     )
     args.evaluation.parent.mkdir(parents=True, exist_ok=True)
     args.evaluation.write_text(

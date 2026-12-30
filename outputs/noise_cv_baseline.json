@@ -1,0 +1,321 @@
+{
+  "note": "复现原版十折训练，保留官方折分配及跨折同源切片，原版训练和测试可能包含同源录音。原版阈值来自既往开发，结果仅用于前后对照。每段计一次，短于 0.5 秒视作未触发。各折均重新拟合，临近阈值的预测可能与原权重不同。Fold10 原版实测以 noise_baseline.json 为准。",
+  "cross_fold_sources": [
+    "106905",
+    "176638"
+  ],
+  "mfcc": {
+    "threshold": 0.25,
+    "overall": {
+      "hits": 336,
+      "positive_count": 429,
+      "triggered": 1113,
+      "negative_count": 2929,
+      "precision": 0.2318840579710145,
+      "recall": 0.7832167832167832,
+      "accuracy": 0.6408576533650983,
+      "f1": 0.35782747603833864
+    },
+    "short": {
+      "hits": 0,
+      "positive_count": 79,
+      "triggered": 0,
+      "negative_count": 4,
+      "precision": 0.0,
+      "recall": 0.0,
+      "accuracy": 0.04819277108433735,
+      "f1": 0.0
+    },
+    "complete": {
+      "hits": 336,
+      "positive_count": 350,
+      "triggered": 1113,
+      "negative_count": 2925,
+      "precision": 0.2318840579710145,
+      "recall": 0.96,
+      "accuracy": 0.6558778625954198,
+      "f1": 0.3735408560311284
+    },
+    "folds": [
+      {
+        "fold": 1,
+        "hits": 22,
+        "positive_count": 36,
+        "triggered": 108,
+        "negative_count": 282,
+        "precision": 0.16923076923076924,
+        "recall": 0.6111111111111112,
+        "accuracy": 0.6163522012578616,
+        "f1": 0.26506024096385544
+      },
+      {
+        "fold": 2,
+        "hits": 31,
+        "positive_count": 42,
+        "triggered": 109,
+        "negative_count": 291,
+        "precision": 0.22142857142857142,
+        "recall": 0.7380952380952381,
+        "accuracy": 0.6396396396396397,
+        "f1": 0.34065934065934067
+      },
+      {
+        "fold": 3,
+        "hits": 29,
+        "positive_count": 43,
+        "triggered": 177,
+        "negative_count": 326,
+        "precision": 0.1407766990291262,
+        "recall": 0.6744186046511628,
+        "accuracy": 0.4823848238482385,
+        "f1": 0.23293172690763053
+      },
+      {
+        "fold": 4,
+        "hits": 47,
+        "positive_count": 59,
+        "triggered": 119,
+        "negative_count": 373,
+        "precision": 0.28313253012048195,
+        "recall": 0.7966101694915254,
+        "accuracy": 0.6967592592592593,
+        "f1": 0.4177777777777778
+      },
+      {
+        "fold": 5,
+        "hits": 92,
+        "positive_count": 98,
+        "triggered": 116,
+        "negative_count": 278,
+        "precision": 0.4423076923076923,
+        "recall": 0.9387755102040817,
+        "accuracy": 0.675531914893617,
+        "f1": 0.6013071895424836
+      },
+      {
+        "fold": 6,
+        "hits": 20,
+        "positive_count": 28,
+        "triggered": 139,
+        "negative_count": 281,
+        "precision": 0.12578616352201258,
+        "recall": 0.7142857142857143,
+        "accuracy": 0.5242718446601942,
+        "f1": 0.21390374331550802
+      },
+      {
+        "fold": 7,
+        "hits": 23,
+        "positive_count": 28,
+        "triggered": 93,
+        "negative_count": 283,
+        "precision": 0.19827586206896552,
+        "recall": 0.8214285714285714,
+        "accuracy": 0.684887459807074,
+        "f1": 0.3194444444444444
+      },
+      {
+        "fold": 8,
+        "hits": 25,
+        "positive_count": 30,
+        "triggered": 78,
+        "negative_count": 268,
+        "precision": 0.24271844660194175,
+        "recall": 0.8333333333333334,
+        "accuracy": 0.7214765100671141,
+        "f1": 0.37593984962406013
+      },
+      {
+        "fold": 9,
+        "hits": 21,
+        "positive_count": 32,
+        "triggered": 66,
+        "negative_count": 271,
+        "precision": 0.2413793103448276,
+        "recall": 0.65625,
+        "accuracy": 0.7458745874587459,
+        "f1": 0.35294117647058826
+      },
+      {
+        "fold": 10,
+        "hits": 26,
+        "positive_count": 33,
+        "triggered": 108,
+        "negative_count": 276,
+        "precision": 0.19402985074626866,
+        "recall": 0.7878787878787878,
+        "accuracy": 0.627831715210356,
+        "f1": 0.31137724550898205
+      }
+    ],
+    "fold10_original_wav": {
+      "hits": 26,
+      "positive_count": 33,
+      "triggered": 109,
+      "negative_count": 276
+    },
+    "fold10_refit_minus_original": {
+      "hits": 0,
+      "positive_count": 0,
+      "triggered": -1,
+      "negative_count": 0
+    }
+  },
+  "logmel": {
+    "threshold": 0.7,
+    "overall": {
+      "hits": 312,
+      "positive_count": 429,
+      "triggered": 366,
+      "negative_count": 2929,
+      "precision": 0.46017699115044247,
+      "recall": 0.7272727272727273,
+      "accuracy": 0.8561643835616438,
+      "f1": 0.5636856368563685
+    },
+    "short": {
+      "hits": 0,
+      "positive_count": 79,
+      "triggered": 0,
+      "negative_count": 4,
+      "precision": 0.0,
+      "recall": 0.0,
+      "accuracy": 0.04819277108433735,
+      "f1": 0.0
+    },
+    "complete": {
+      "hits": 312,
+      "positive_count": 350,
+      "triggered": 366,
+      "negative_count": 2925,
+      "precision": 0.46017699115044247,
+      "recall": 0.8914285714285715,
+      "accuracy": 0.8766412213740458,
+      "f1": 0.6070038910505836
+    },
+    "folds": [
+      {
+        "fold": 1,
+        "hits": 19,
+        "positive_count": 36,
+        "triggered": 19,
+        "negative_count": 282,
+        "precision": 0.5,
+        "recall": 0.5277777777777778,
+        "accuracy": 0.8867924528301887,
+        "f1": 0.5135135135135135
+      },
+      {
+        "fold": 2,
+        "hits": 31,
+        "positive_count": 42,
+        "triggered": 27,
+        "negative_count": 291,
+        "precision": 0.5344827586206896,
+        "recall": 0.7380952380952381,
+        "accuracy": 0.8858858858858859,
+        "f1": 0.62
+      },
+      {
+        "fold": 3,
+        "hits": 29,
+        "positive_count": 43,
+        "triggered": 18,
+        "negative_count": 326,
+        "precision": 0.6170212765957447,
+        "recall": 0.6744186046511628,
+        "accuracy": 0.9132791327913279,
+        "f1": 0.6444444444444445
+      },
+      {
+        "fold": 4,
+        "hits": 40,
+        "positive_count": 59,
+        "triggered": 38,
+        "negative_count": 373,
+        "precision": 0.5128205128205128,
+        "recall": 0.6779661016949152,
+        "accuracy": 0.8680555555555556,
+        "f1": 0.583941605839416
+      },
+      {
+        "fold": 5,
+        "hits": 83,
+        "positive_count": 98,
+        "triggered": 59,
+        "negative_count": 278,
+        "precision": 0.5845070422535211,
+        "recall": 0.8469387755102041,
+        "accuracy": 0.8031914893617021,
+        "f1": 0.6916666666666667
+      },
+      {
+        "fold": 6,
+        "hits": 18,
+        "positive_count": 28,
+        "triggered": 67,
+        "negative_count": 281,
+        "precision": 0.21176470588235294,
+        "recall": 0.6428571428571429,
+        "accuracy": 0.7508090614886731,
+        "f1": 0.3185840707964602
+      },
+      {
+        "fold": 7,
+        "hits": 21,
+        "positive_count": 28,
+        "triggered": 26,
+        "negative_count": 283,
+        "precision": 0.44680851063829785,
+        "recall": 0.75,
+        "accuracy": 0.8938906752411575,
+        "f1": 0.56
+      },
+      {
+        "fold": 8,
+        "hits": 25,
+        "positive_count": 30,
+        "triggered": 61,
+        "negative_count": 268,
+        "precision": 0.29069767441860467,
+        "recall": 0.8333333333333334,
+        "accuracy": 0.7785234899328859,
+        "f1": 0.43103448275862066
+      },
+      {
+        "fold": 9,
+        "hits": 20,
+        "positive_count": 32,
+        "triggered": 10,
+        "negative_count": 271,
+        "precision": 0.6666666666666666,
+        "recall": 0.625,
+        "accuracy": 0.9273927392739274,
+        "f1": 0.6451612903225806
+      },
+      {
+        "fold": 10,
+        "hits": 26,
+        "positive_count": 33,
+        "triggered": 41,
+        "negative_count": 276,
+        "precision": 0.3880597014925373,
+        "recall": 0.7878787878787878,
+        "accuracy": 0.8446601941747572,
+        "f1": 0.52
+      }
+    ],
+    "fold10_original_wav": {
+      "hits": 26,
+      "positive_count": 33,
+      "triggered": 41,
+      "negative_count": 276
+    },
+    "fold10_refit_minus_original": {
+      "hits": 0,
+      "positive_count": 0,
+      "triggered": 0,
+      "negative_count": 0
+    }
+  }
+}

@@ -4,6 +4,7 @@ from functools import lru_cache
 from typing import Iterable
 
 import numpy as np
+from scipy.signal import butter, sosfilt
 
 SAMPLE_RATE = 16_000
 N_MFCC = 13
@@ -105,7 +106,8 @@ def extract_features(
     """
     if mode not in FEATURE_MODES:
         raise ValueError(f"未知特征模式：{mode}")
-    frames = _frame_signal(np.asarray(audio, dtype=np.float32))
+    audio = np.asarray(audio, dtype=np.float32)
+    frames = _frame_signal(audio)
     spectrum = np.abs(np.fft.rfft(frames, n=N_FFT, axis=1)) ** 2
     mel_energy = np.maximum(
         spectrum @ _mel_filter_bank(sample_rate, N_FFT, N_MELS).T,
@@ -150,6 +152,72 @@ def feature_dimensions(mode: str) -> int:
     return int(FEATURE_MODES[mode]["dimensions"])
 
 
+def temporal_delta(mfcc: np.ndarray) -> np.ndarray:
+    """Rows are successive 10 ms frames. Columns are cepstral coefficients."""
+    if len(mfcc) < 2:
+        return np.zeros_like(mfcc)
+    return np.gradient(mfcc, axis=0)
+
+
+@lru_cache(maxsize=8)
+def _partial_bands(size, sample_rate):
+    # Candidate fundamentals and their first four partials, in Hz.
+    k = np.arange(1, 5)
+    centers = np.arange(250, 621, 2)[:, None] * k
+    width = 4 + 2 * k
+    bounds = np.stack((centers - width, centers + width))
+    return np.clip(np.rint(bounds * size / sample_rate).astype(int), 0, size // 2)
+
+
+def harmonic_strength(signal: np.ndarray, sample_rate: int) -> float:
+    """Peak energy shared by two or more harmonically related narrow bands."""
+    power = np.abs(np.fft.rfft(signal)) ** 2
+    energy = np.cumsum(power)
+    left, right = _partial_bands(len(signal), sample_rate)
+    bands = energy[right] - energy[left]
+    # Exclude low-frequency rumble from the normalizer. A lone peak is weak evidence.
+    total = energy[-1] - energy[min(len(energy) - 1, round(180 * len(signal) / sample_rate))]
+    strongest = bands.max(axis=1)
+    others = np.maximum(bands.sum(axis=1) - strongest, 0)
+    return float(np.sqrt((strongest * others).max()) / max(total, 1e-10))
+
+
+@lru_cache(maxsize=4)
+def _highpass(sample_rate: int):
+    return butter(4, 160, "highpass", fs=sample_rate, output="sos")
+
+
+def noise_features(audio: np.ndarray, sample_rate: int) -> tuple[dict, float]:
+    """Features shared by retraining and inference. Keep legacy cache semantics intact."""
+    signal = np.asarray(audio, dtype=np.float32)
+    signal = signal - signal.mean()
+    # Leave the playback signal and the RMS gate intact. Reduce wind/engine rumble
+    # in the classifier's input, using a reflected prefix for filter settling.
+    pad = min(len(signal), round(.05 * sample_rate))
+    signal = sosfilt(_highpass(sample_rate), np.pad(signal, (pad, 0), mode="reflect"))[pad:]
+    signal = signal / max(float(np.sqrt(np.mean(signal**2))), 1e-5)
+    frames = _frame_signal(signal)
+    power = np.abs(np.fft.rfft(frames, n=N_FFT, axis=1)) ** 2
+
+    def log_filterbank(count):
+        bank = _mel_filter_bank(sample_rate, N_FFT, count)
+        return np.log(np.maximum(power @ bank.T, 1e-10))
+
+    def stats(matrix):
+        return np.concatenate([matrix.mean(axis=0), matrix.std(axis=0)]).astype(np.float32)
+
+    cepstra = _mfcc_frames(log_filterbank(N_MELS))
+    base = stats(cepstra)
+    features = {
+        "mfcc": base,
+        "mfcc_delta_spectral": np.concatenate(
+            [base, stats(temporal_delta(cepstra)), _spectral_statistics(power, sample_rate)]
+        ),
+        "logmel": stats(log_filterbank(N_MELS_LOG)),
+    }
+    return features, harmonic_strength(signal, sample_rate)
+
+
 def sliding_windows(
     audio: np.ndarray,
     sample_rate: int = SAMPLE_RATE,
@@ -168,3 +236,12 @@ def sliding_windows(
         if start + window_size >= len(audio):
             break
         start += hop_size
+
+
+def analysis_windows(y, sr, window_seconds=0.5, hop_seconds=0.25):
+    """Reflect a single short clip. Do not score padded tails of longer clips."""
+    for start, end, samples in sliding_windows(y, sr, window_seconds, hop_seconds):
+        if len(y) < len(samples) and start == 0:
+            yield start, end, np.pad(y, (0, len(samples) - len(y)), mode="reflect")
+        elif round((end - start) * sr) == len(samples):
+            yield start, end, samples

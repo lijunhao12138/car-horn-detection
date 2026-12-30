@@ -5,8 +5,9 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+from scipy.special import expit, logit
 
-from audio_features import extract_features, sliding_windows
+from audio_features import analysis_windows, extract_features, noise_features, sliding_windows
 from model_artifacts import ModelArtifact
 
 
@@ -91,6 +92,22 @@ def filter_quiet_windows(
     return scores.loc[mask].reset_index(drop=True), info
 
 
+def adjust_confidence(probabilities, tones, rms, active, *, rise_weight=1.2):
+    """Soft evidence within one clip, never look at neighboring recordings."""
+    if len(probabilities) == 0:
+        return np.empty(0)
+    # Measure the rise above the recording's ambient level, in doublings of RMS.
+    floor = max(float(np.quantile(rms, ENERGY_FLOOR_QUANTILE)), 1e-10)
+    rise = np.clip(np.log2(np.maximum(rms, 1e-10) / floor) - .5, 0, 2)
+    harmonic = np.clip((np.asarray(tones) - .07) * 15, -.75, .5)
+    logits = logit(np.clip(probabilities, 1e-7, 1 - 1e-7)) + rise_weight * rise + harmonic
+    if len(logits) > 1:
+        support = np.pad(expit(logits) * active, 1)
+        isolated = np.maximum(support[:-2], support[2:]) < .4
+        logits -= 1.25 * isolated
+    return expit(logits)
+
+
 def score_audio(
     audio: np.ndarray,
     sample_rate: int,
@@ -98,21 +115,27 @@ def score_audio(
     window_seconds: float | None = None,
     hop_seconds: float | None = None,
     include_partial_tail: bool = False,
+    progress=None,
 ) -> pd.DataFrame:
     """逐窗打分；默认丢弃末尾零填充的不完整窗，和网页端行为一致。"""
     window_seconds = window_seconds or artifact.window_seconds
     hop_seconds = hop_seconds or artifact.hop_seconds
     rows: list[dict] = []
     features: list[np.ndarray] = []
-    for start, end, window in sliding_windows(
-        audio,
-        sample_rate,
-        window_seconds=window_seconds,
-        hop_seconds=hop_seconds,
-    ):
-        if not include_partial_tail and end - start < window_seconds - 1.0 / sample_rate:
+    tones = []
+    revised = artifact.metadata.get("noise_revision") == 1
+    iterator = analysis_windows if revised and not include_partial_tail else sliding_windows
+    for start, end, window in iterator(audio, sample_rate, window_seconds, hop_seconds):
+        if not revised and not include_partial_tail and end - start < window_seconds - 1.0 / sample_rate:
             continue
-        features.append(extract_features(window, sample_rate, artifact.feature_mode))
+        if revised:
+            vectors, tone = noise_features(window, sample_rate)
+            features.append(vectors[artifact.feature_mode])
+            tones.append(tone)
+        else:
+            features.append(extract_features(window, sample_rate, artifact.feature_mode))
+        if progress is not None:
+            progress(len(features), end)
         rows.append(
             {
                 "start_time": start,
@@ -124,6 +147,12 @@ def score_audio(
         return pd.DataFrame(columns=["start_time", "end_time", "probability", "rms"])
     probabilities = artifact.predict_proba(np.vstack(features))
     frame = pd.DataFrame(rows)
+    if revised:
+        rms = frame["rms"].to_numpy()
+        active, _ = energy_gate_mask(rms)
+        probabilities = adjust_confidence(
+            probabilities, tones, rms, active, rise_weight=artifact.metadata["rise_weight"]
+        )
     frame["probability"] = probabilities.astype(np.float64)
     return frame
 
@@ -135,6 +164,8 @@ def event_boundaries(
     hop_seconds: float,
 ) -> tuple[float, float]:
     """用首个/末个阳性窗的中心近似起止，并给单窗事件一个最小持续时间。"""
+    if first_window_start == 0 and last_window_end < window_seconds:
+        return 0., round(last_window_end, 3)
     start = max(0.0, float(first_window_start) + window_seconds / 2.0)
     end = max(start, float(last_window_end) - window_seconds / 2.0)
     if end <= start:
@@ -151,6 +182,7 @@ def events_from_window_scores(
     *,
     smooth: bool = False,
     min_duration: float = 0.0,
+    extend_edges: bool = False,
 ) -> pd.DataFrame:
     columns = ["event_id", "start_time", "end_time", "duration", "score"]
     if scores.empty:
@@ -165,7 +197,16 @@ def events_from_window_scores(
             .median()
             .to_numpy()
         )
-    positive = frame.loc[probabilities >= float(threshold)].copy()
+    keep = probabilities >= float(threshold)
+    if extend_edges:
+        # Hysteresis: extend a detected event through adjacent supported windows.
+        # A weak run cannot initiate an event or cross a window removed by the gate.
+        weak = probabilities >= .55 * float(threshold)
+        times = frame["start_time"].to_numpy()
+        split = np.r_[True, (np.diff(times) > hop_seconds + 1e-6) | ~weak[:-1] | ~weak[1:]]
+        runs = np.cumsum(split)
+        keep = weak & np.isin(runs, runs[keep])
+    positive = frame.loc[keep].copy()
     if positive.empty:
         return pd.DataFrame(columns=columns)
 
@@ -225,6 +266,7 @@ def detect_events(
     smooth: bool = False,
     min_duration: float = 0.0,
     energy_gate: bool = True,
+    progress=None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     window_seconds = window_seconds or artifact.window_seconds
     hop_seconds = hop_seconds or artifact.hop_seconds
@@ -234,6 +276,7 @@ def detect_events(
         artifact,
         window_seconds=window_seconds,
         hop_seconds=hop_seconds,
+        progress=progress,
     )
     gated_scores = scores
     if energy_gate:
@@ -246,6 +289,7 @@ def detect_events(
         merge_gap=artifact.merge_gap if merge_gap is None else merge_gap,
         smooth=smooth,
         min_duration=min_duration,
+        extend_edges=artifact.metadata.get("noise_revision") == 1,
     )
     return scores, events
 

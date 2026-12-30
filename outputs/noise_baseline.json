@@ -1,0 +1,204 @@
+{
+  "mfcc": {
+    "negative_count": 276,
+    "triggered": 109,
+    "positive_count": 33,
+    "hits": 26,
+    "by_class": {
+      "air_conditioner": {
+        "count": 100,
+        "triggered": 32
+      },
+      "engine_idling": {
+        "count": 93,
+        "triggered": 26
+      },
+      "siren": {
+        "count": 83,
+        "triggered": 51
+      }
+    },
+    "extra": {
+      "count": 106,
+      "triggered": 77
+    },
+    "extra_by_class": {
+      "siren": {
+        "count": 8,
+        "triggered": 7
+      },
+      "drilling": {
+        "count": 9,
+        "triggered": 8
+      },
+      "clock_alarm": {
+        "count": 8,
+        "triggered": 4
+      },
+      "rain": {
+        "count": 8,
+        "triggered": 8
+      },
+      "train": {
+        "count": 8,
+        "triggered": 7
+      },
+      "airplane": {
+        "count": 8,
+        "triggered": 4
+      },
+      "chainsaw": {
+        "count": 8,
+        "triggered": 6
+      },
+      "hand_saw": {
+        "count": 8,
+        "triggered": 6
+      },
+      "helicopter": {
+        "count": 8,
+        "triggered": 7
+      },
+      "vacuum_cleaner": {
+        "count": 8,
+        "triggered": 4
+      },
+      "wind": {
+        "count": 8,
+        "triggered": 3
+      },
+      "jackhammer": {
+        "count": 9,
+        "triggered": 8
+      },
+      "engine": {
+        "count": 8,
+        "triggered": 5
+      }
+    },
+    "demo": {
+      "matched": 3,
+      "truth": 3,
+      "detected": 3
+    },
+    "details": {
+      "clean": {
+        "matched": 3,
+        "truth": 3,
+        "detected": 3
+      },
+      "siren": {
+        "matched": 3,
+        "truth": 3,
+        "detected": 4
+      },
+      "engine": {
+        "matched": 3,
+        "truth": 3,
+        "detected": 3
+      }
+    },
+    "event_f1": 0.9474
+  },
+  "logmel": {
+    "negative_count": 276,
+    "triggered": 41,
+    "positive_count": 33,
+    "hits": 26,
+    "by_class": {
+      "air_conditioner": {
+        "count": 100,
+        "triggered": 2
+      },
+      "engine_idling": {
+        "count": 93,
+        "triggered": 2
+      },
+      "siren": {
+        "count": 83,
+        "triggered": 37
+      }
+    },
+    "extra": {
+      "count": 106,
+      "triggered": 45
+    },
+    "extra_by_class": {
+      "siren": {
+        "count": 8,
+        "triggered": 7
+      },
+      "drilling": {
+        "count": 9,
+        "triggered": 7
+      },
+      "clock_alarm": {
+        "count": 8,
+        "triggered": 4
+      },
+      "rain": {
+        "count": 8,
+        "triggered": 6
+      },
+      "train": {
+        "count": 8,
+        "triggered": 3
+      },
+      "airplane": {
+        "count": 8,
+        "triggered": 3
+      },
+      "chainsaw": {
+        "count": 8,
+        "triggered": 3
+      },
+      "hand_saw": {
+        "count": 8,
+        "triggered": 2
+      },
+      "helicopter": {
+        "count": 8,
+        "triggered": 4
+      },
+      "vacuum_cleaner": {
+        "count": 8,
+        "triggered": 3
+      },
+      "wind": {
+        "count": 8,
+        "triggered": 3
+      },
+      "jackhammer": {
+        "count": 9,
+        "triggered": 0
+      },
+      "engine": {
+        "count": 8,
+        "triggered": 0
+      }
+    },
+    "demo": {
+      "matched": 3,
+      "truth": 3,
+      "detected": 3
+    },
+    "details": {
+      "clean": {
+        "matched": 3,
+        "truth": 3,
+        "detected": 3
+      },
+      "siren": {
+        "matched": 3,
+        "truth": 3,
+        "detected": 3
+      },
+      "engine": {
+        "matched": 3,
+        "truth": 3,
+        "detected": 3
+      }
+    },
+    "event_f1": 1.0
+  }
+}

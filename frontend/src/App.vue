@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import NoiseReport from './components/NoiseReport.vue'
 
 const audio = ref(null)
 const waveform = ref(null)
@@ -44,6 +45,7 @@ const runtimeConfig = ref(null)
 const hoverTime = ref(null)
 const analyzedThreshold = ref(null)
 const analyzedMergeGap = ref(null)
+const analyzedWindows = ref(null)
 let resizeObserver
 let animationFrame
 let libraryRequestId = 0
@@ -51,6 +53,9 @@ let librarySearchTimer
 
 const activeModel = computed(
   () => models.value.find((model) => model.id === modelId.value) || null,
+)
+const defaultModelId = computed(
+  () => runtimeConfig.value?.default_model_id || runtimeConfig.value?.model_id || models.value[0]?.id,
 )
 const currentEvent = computed(
   () => events.value.find((event) => currentTime.value >= event.start_time && currentTime.value <= event.end_time) || null,
@@ -74,11 +79,16 @@ const paramsChanged = computed(
       || Number(analyzedThreshold.value) !== Number(threshold.value)
       || Number(analyzedMergeGap.value) !== Number(mergeGap.value)),
 )
+const scanStatus = computed(() => analysisProgress.value >= 1
+  ? '正在确认事件'
+  : `逐窗扫描 ${Math.floor(analysisProgress.value * 100)}%`,
+)
 const recordingStatus = computed(() => {
   if (loading.value) return { label: '正在加载', tone: 'neutral' }
-  if (analyzing.value) return { label: `检测中 ${Math.round(analysisProgress.value * 100)}%`, tone: 'active' }
+  if (analyzing.value) return { label: scanStatus.value, tone: 'active' }
   if (paramsChanged.value) return { label: '参数已变更', tone: 'warning' }
   if (playing.value) return { label: '播放中', tone: 'active' }
+  if (analysisCompleted.value && analyzedWindows.value === 0) return { label: '无可用窗口', tone: 'warning' }
   if (analysisCompleted.value) return { label: '检测完成', tone: 'success' }
   return { label: '等待检测', tone: 'neutral' }
 })
@@ -93,6 +103,7 @@ const bestModelF1 = computed(() => {
 
 function formatTime(seconds) {
   const safe = Math.max(0, Number(seconds) || 0)
+  if (duration.value > 0 && duration.value < 1) return `${safe.toFixed(2)} 秒`
   const minutes = Math.floor(safe / 60)
   const remainder = Math.floor(safe % 60)
   return `${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`
@@ -218,13 +229,14 @@ async function loadComparison() {
 }
 
 async function loadMetrics() {
+  if (experimentLoading.value || experimentReport.value) return
   experimentLoading.value = true
   try {
     const response = await fetch('/api/experiment-report')
     if (!response.ok) throw new Error('实验结果读取失败')
     experimentReport.value = await response.json()
-  } catch (err) {
-    error.value = err.message || '公平实验结果读取失败'
+  } catch {
+    experimentReport.value = null
   } finally {
     experimentLoading.value = false
   }
@@ -233,7 +245,6 @@ async function loadMetrics() {
 function selectTab(tab) {
   activeTab.value = tab
   if (tab === 'compare' && !comparisonSamples.value.length) loadComparison()
-  if (tab === 'results' && !experimentReport.value) loadMetrics()
 }
 
 async function loadWaveform() {
@@ -405,6 +416,7 @@ async function switchModel(model) {
   modelId.value = model.id
   threshold.value = Number(model.threshold)
   mergeGap.value = Number(model.merge_gap)
+  analyzedWindows.value = null
   if (!analysisCompleted.value) return
   if (isUploadedRecording.value && uploadedFile.value) {
     await runAnalysis(null, uploadedFile.value)
@@ -434,6 +446,7 @@ async function runAnalysis(recordingRequest = null, file = null) {
   analysisCompleted.value = false
   analysisProgress.value = 0
   analysisCursor.value = 0
+  analyzedWindows.value = null
   playing.value = false
   audio.value?.pause()
   try {
@@ -477,6 +490,7 @@ async function runAnalysis(recordingRequest = null, file = null) {
       if (!line.trim()) return
       const message = JSON.parse(line)
       if (message.type === 'start') {
+        analyzedWindows.value = message.window_count
         recordingName.value = message.name
         audioUrl.value = message.audio_url
         duration.value = message.duration
@@ -518,7 +532,8 @@ async function runAnalysis(recordingRequest = null, file = null) {
 }
 
 function analyzeCurrentRecording() {
-  if (selectedFile.value) runAnalysis(null, selectedFile.value)
+  const file = selectedFile.value || uploadedFile.value
+  if (file) runAnalysis(null, file)
   else runAnalysis({ recording_id: recordingId.value })
 }
 
@@ -544,7 +559,7 @@ onMounted(async () => {
     if (configResponse.ok) {
       runtimeConfig.value = await configResponse.json()
       models.value = runtimeConfig.value.models || []
-      modelId.value = runtimeConfig.value.default_model_id || runtimeConfig.value.model_id || models.value[0]?.id || ''
+      modelId.value = defaultModelId.value || ''
       threshold.value = Number(runtimeConfig.value.threshold)
       mergeGap.value = Number(runtimeConfig.value.merge_gap)
     }
@@ -569,6 +584,7 @@ onMounted(async () => {
 })
 
 watch([libraryQuery, libraryClass, libraryFold], () => {
+  if (libraryClass.value === 'noise') libraryFold.value = 'all'
   resetLibraryPage()
   clearTimeout(librarySearchTimer)
   librarySearchTimer = setTimeout(() => loadLibrary(), 220)
@@ -639,7 +655,7 @@ onBeforeUnmount(() => {
               <button class="btn btn-secondary" type="button" :disabled="analyzing" @click="openFilePicker">上传 WAV / MP3</button>
               <button class="btn btn-primary" type="button" :disabled="analyzing" @click="analyzeCurrentRecording">
                 <span v-if="analyzing" class="spinner" aria-hidden="true"></span>
-                {{ analyzing ? `检测中 ${Math.round(analysisProgress * 100)}%` : analysisCompleted ? '重新检测' : '开始检测' }}
+                {{ analyzing ? scanStatus : analysisCompleted ? '重新检测' : '开始检测' }}
               </button>
             </div>
           </div>
@@ -664,7 +680,7 @@ onBeforeUnmount(() => {
               >
                 <span class="model-option-top">
                   <strong>{{ model.name }}</strong>
-                  <em>{{ model.role === 'primary' ? '课设默认' : '改进对比' }}</em>
+                  <em>{{ model.id === defaultModelId ? '课设默认' : '对比模型' }}</em>
                 </span>
                 <small>{{ model.feature_name }} · {{ model.dimensions }} 维 · 阈值 {{ Number(model.threshold).toFixed(2) }} · 合并间隔 {{ Number(model.merge_gap).toFixed(2) }} 秒</small>
               </button>
@@ -692,7 +708,7 @@ onBeforeUnmount(() => {
               class="waveform-tooltip"
               :style="{ left: `${Math.min(96, Math.max(4, (hoverTime / (duration || 30)) * 100))}%` }"
             >{{ Number(hoverTime).toFixed(2) }} 秒</span>
-            <span v-if="analyzing" class="waveform-overlay">正在逐窗检测 {{ Math.round(analysisProgress * 100) }}% · {{ formatTime(analysisCursor) }}</span>
+            <span v-if="analyzing" class="waveform-overlay">{{ scanStatus }} · {{ formatTime(analysisCursor) }}</span>
           </div>
           <div class="timeline-ticks" aria-hidden="true">
             <span v-for="mark in timelineMarks" :key="mark" :style="{ left: `${(mark / (duration || 30)) * 100}%` }">
@@ -737,9 +753,9 @@ onBeforeUnmount(() => {
 
           <div class="params-grid">
             <label class="param-control">
-              <span class="param-head"><span>鸣笛判断阈值</span><strong>{{ Number(threshold).toFixed(2) }}</strong></span>
-              <input v-model.number="threshold" type="range" min="0.01" max="0.99" step="0.01" :disabled="analyzing" aria-label="鸣笛判断概率阈值" />
-              <small>窗口概率达到阈值才判为鸣笛；默认值由开发折对照选定。</small>
+              <span class="param-head"><span>鸣笛置信分数阈值</span><strong>{{ Number(threshold).toFixed(2) }}</strong></span>
+              <input v-model.number="threshold" type="range" min="0.01" max="0.99" step="0.01" :disabled="analyzing" aria-label="鸣笛置信分数阈值" />
+              <small>阈值越高，越少触发检测，也越容易漏掉较弱的鸣笛。</small>
             </label>
             <label class="param-control">
               <span class="param-head"><span>事件合并间隔</span><strong>{{ Number(mergeGap).toFixed(2) }} 秒</strong></span>
@@ -764,23 +780,30 @@ onBeforeUnmount(() => {
               </div>
               <div>
                 <dt>分析窗口</dt>
-                <dd>{{ runtimeConfig?.window_seconds ?? 0.5 }} 秒 / 步长 {{ runtimeConfig?.hop_seconds ?? 0.25 }} 秒</dd>
+                <dd v-if="activeModel">{{ activeModel.window_seconds }} 秒 / 步长 {{ activeModel.hop_seconds }} 秒</dd>
+                <dd v-else>待加载</dd>
               </div>
               <div>
                 <dt>检测状态</dt>
                 <dd><span class="inline-status" :class="`text-${recordingStatus.tone}`">{{ recordingStatus.label }}</span></dd>
               </div>
             </dl>
-            <div class="count-box">
+            <div v-if="analysisCompleted && analyzedWindows === 0" class="params-hint" role="status">
+              未获得可用的分析窗口，无法判断是否有鸣笛。
+            </div>
+            <div v-else-if="!analyzing" class="count-box">
               <span>已发现鸣笛</span>
               <strong>{{ events.length }}<small>次</small></strong>
             </div>
             <div v-if="analyzing" class="progress-block">
-              <div class="progress-head"><span>检测进度</span><span>{{ Math.round(analysisProgress * 100) }}%</span></div>
+              <div class="progress-head"><span>窗口扫描进度</span><span>{{ Math.floor(analysisProgress * 100) }}%</span></div>
               <div class="progress-bar"><span :style="{ width: `${analysisProgress * 100}%` }"></span></div>
             </div>
-            <p class="info-hint">
-              {{ analyzing ? '正在逐窗扫描录音，命中的鸣笛会实时加入下方事件列表。' : analysisCompleted ? '检测完成。点击下方事件可跳转并播放对应片段。' : '选择或上传录音后，点击“开始检测”。' }}
+            <p v-if="analysisCompleted && analyzedWindows === 1 && duration < activeModel?.window_seconds" class="info-hint">
+              短录音已补齐为一个分析窗口，结果仅供参考。
+            </p>
+            <p v-else-if="analyzedWindows !== 0" class="info-hint">
+              {{ analyzing ? '所有窗口评分完成后，系统会合并并显示鸣笛事件。' : analysisCompleted ? '检测完成。点击下方事件可跳转并播放对应片段。' : '选择或上传录音后，点击“开始检测”。' }}
             </p>
           </section>
 
@@ -799,17 +822,18 @@ onBeforeUnmount(() => {
         <div class="card-head event-head">
           <div>
             <h2>鸣笛事件</h2>
-            <p class="card-sub">
-              {{ analyzing ? `检测中 ${Math.round(analysisProgress * 100)}%` : analysisCompleted ? `共检出 ${events.length} 次鸣笛` : '尚未检测' }}
+            <p v-if="analyzedWindows !== 0" class="card-sub">
+              {{ analyzing ? scanStatus : analysisCompleted ? `共检出 ${events.length} 次鸣笛` : '尚未检测' }}
             </p>
           </div>
-          <button class="btn btn-secondary" type="button" :disabled="!analysisCompleted" @click="exportEvents">导出 CSV</button>
+          <button class="btn btn-secondary" type="button" :disabled="!analysisCompleted || analyzedWindows === 0" @click="exportEvents">导出 CSV</button>
         </div>
 
         <div v-if="loading" class="empty-state">正在读取录音…</div>
         <div v-else-if="!analysisCompleted && !events.length" class="empty-state">
-          {{ analyzing ? `正在扫描到 ${formatTime(analysisCursor)}，命中的鸣笛会逐条出现在这里。` : '选择录音并点击“开始检测”，鸣笛事件会显示在这里。' }}
+          {{ analyzing ? `已扫描至 ${formatTime(analysisCursor)}，整段录音处理完成后显示事件列表。` : '选择录音并点击“开始检测”，鸣笛事件会显示在这里。' }}
         </div>
+        <div v-else-if="analysisCompleted && analyzedWindows === 0" class="empty-state">没有可用的分析窗口，未计入检测。</div>
         <div v-else-if="analysisCompleted && !events.length" class="empty-state">检测完成，这段录音没有检出鸣笛。</div>
         <div v-else class="table-wrap">
           <table class="data-table event-table">
@@ -819,7 +843,7 @@ onBeforeUnmount(() => {
                 <th class="num">开始时间</th>
                 <th class="num">结束时间</th>
                 <th class="num">持续时长</th>
-                <th class="num">置信度</th>
+                <th class="num">置信分数</th>
                 <th class="col-action">操作</th>
               </tr>
             </thead>
@@ -885,195 +909,199 @@ onBeforeUnmount(() => {
     <section v-show="activeTab === 'results'" class="page-view" aria-label="实验结果">
       <div class="section-intro">
         <h2>实验结果</h2>
-        <p>默认演示模型在 Fold10 受控测试上的表现，以及开发阶段的特征与模型对照。</p>
+        <p>对比优化前后的背景声触发和鸣笛检出情况。以下为离线实验结果，不受演示页手动调参影响。</p>
       </div>
-      <p v-if="experimentLoading" class="empty-state">正在读取实验结果…</p>
-      <template v-else-if="experimentReport">
-        <div class="metric-grid" v-if="experimentReport.final">
-          <article class="card metric-card">
-            <span>事件 F1</span>
-            <strong>{{ (experimentReport.final.event.event_f1 * 100).toFixed(1) }}%</strong>
-            <small>{{ experimentReport.final.display_name || experimentReport.final.feature_name }}</small>
-          </article>
-          <article class="card metric-card">
-            <span>事件召回率</span>
-            <strong>{{ (experimentReport.final.event.event_recall * 100).toFixed(1) }}%</strong>
-            <small>命中 {{ experimentReport.final.event.matched_event_count }}/{{ experimentReport.final.event.truth_event_count }} 个真值事件</small>
-          </article>
-          <article class="card metric-card">
-            <span>事件精确率</span>
-            <strong>{{ (experimentReport.final.event.event_precision * 100).toFixed(1) }}%</strong>
-            <small>误报 {{ experimentReport.final.event.false_alarm_count }} 次</small>
-          </article>
-          <article class="card metric-card">
-            <span>计数全对率</span>
-            <strong>{{ (experimentReport.final.event.count_exact_rate * 100).toFixed(1) }}%</strong>
-            <small>Fold10 三种受控条件</small>
-          </article>
-        </div>
+      <NoiseReport v-if="activeTab === 'results'" :model-id="modelId" />
+      <details class="history-panel" @toggle="$event.target.open && loadMetrics()">
+        <summary>历史实验 · 优化前的特征对照与验收结果</summary>
+        <p v-if="experimentLoading" class="empty-state">正在读取历史实验结果…</p>
+        <template v-else-if="experimentReport">
+          <div class="metric-grid" v-if="experimentReport.final">
+            <article class="card metric-card">
+              <span>事件 F1</span>
+              <strong>{{ (experimentReport.final.event.event_f1 * 100).toFixed(1) }}%</strong>
+              <small>{{ experimentReport.final.display_name || experimentReport.final.feature_name }}</small>
+            </article>
+            <article class="card metric-card">
+              <span>事件召回率</span>
+              <strong>{{ (experimentReport.final.event.event_recall * 100).toFixed(1) }}%</strong>
+              <small>命中 {{ experimentReport.final.event.matched_event_count }}/{{ experimentReport.final.event.truth_event_count }} 个真值事件</small>
+            </article>
+            <article class="card metric-card">
+              <span>事件精确率</span>
+              <strong>{{ (experimentReport.final.event.event_precision * 100).toFixed(1) }}%</strong>
+              <small>误报 {{ experimentReport.final.event.false_alarm_count }} 次</small>
+            </article>
+            <article class="card metric-card">
+              <span>计数全对率</span>
+              <strong>{{ (experimentReport.final.event.count_exact_rate * 100).toFixed(1) }}%</strong>
+              <small>Fold10 三种受控条件</small>
+            </article>
+          </div>
 
-        <section class="card content-card" v-if="experimentReport.models?.length">
-          <div class="card-head">
-            <div>
-              <h3>演示模型对照</h3>
-              <p class="card-sub">Fold10 三种受控混合录音（共 9 个鸣笛事件），可在检测演示页切换模型。</p>
+          <section class="card content-card" v-if="experimentReport.models?.length">
+            <div class="card-head">
+              <div>
+                <h3>原版模型对照</h3>
+                <p class="card-sub">原版模型在 Fold10 三种受控混合录音上的结果，共 9 个鸣笛事件。</p>
+              </div>
             </div>
-          </div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th class="label-col">模型与特征</th>
-                  <th class="num">阈值</th>
-                  <th class="num">窗口精确率</th>
-                  <th class="num">窗口召回率</th>
-                  <th class="num">事件精确率</th>
-                  <th class="num">事件召回率</th>
-                  <th class="num">事件 F1</th>
-                  <th class="num">误报/分钟</th>
-                  <th class="num">计数全对率</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="model in experimentReport.models" :key="model.id" :class="{ best: Number(model.event.event_f1) === bestModelF1 }">
-                  <th class="label-col">
-                    <span class="row-title">{{ model.display_name }}<em>{{ model.role === 'primary' ? '课设默认' : '改进对比' }}</em></span>
-                    <small>{{ model.feature_name }}（{{ model.feature_dimensions }} 维）</small>
-                  </th>
-                  <td class="num">{{ Number(model.threshold).toFixed(2) }}</td>
-                  <td class="num">{{ (model.window.precision * 100).toFixed(1) }}%</td>
-                  <td class="num">{{ (model.window.recall * 100).toFixed(1) }}%</td>
-                  <td class="num">{{ (model.event.event_precision * 100).toFixed(1) }}%</td>
-                  <td class="num">{{ (model.event.event_recall * 100).toFixed(1) }}%</td>
-                  <td class="num">{{ (model.event.event_f1 * 100).toFixed(1) }}%</td>
-                  <td class="num">{{ Number(model.event.false_alarms_per_minute).toFixed(2) }}</td>
-                  <td class="num">{{ (model.event.count_exact_rate * 100).toFixed(1) }}%</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="card content-card" v-if="experimentReport.development?.configs?.length">
-          <div class="card-head">
-            <div>
-              <h3>开发阶段特征对照</h3>
-              <p class="card-sub">Fold1–9 交叉验证，3 种特征配置使用相同的逻辑回归分类器。</p>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th class="label-col">模型与特征</th>
+                    <th class="num">阈值</th>
+                    <th class="num">窗口精确率</th>
+                    <th class="num">窗口召回率</th>
+                    <th class="num">事件精确率</th>
+                    <th class="num">事件召回率</th>
+                    <th class="num">事件 F1</th>
+                    <th class="num">误报/分钟</th>
+                    <th class="num">计数全对率</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="model in experimentReport.models" :key="model.id" :class="{ best: Number(model.event.event_f1) === bestModelF1 }">
+                    <th class="label-col">
+                      <span class="row-title">{{ model.display_name }}<em>{{ model.role === 'primary' ? '原版默认' : '原版对比' }}</em></span>
+                      <small>{{ model.feature_name }}（{{ model.feature_dimensions }} 维）</small>
+                    </th>
+                    <td class="num">{{ Number(model.threshold).toFixed(2) }}</td>
+                    <td class="num">{{ (model.window.precision * 100).toFixed(1) }}%</td>
+                    <td class="num">{{ (model.window.recall * 100).toFixed(1) }}%</td>
+                    <td class="num">{{ (model.event.event_precision * 100).toFixed(1) }}%</td>
+                    <td class="num">{{ (model.event.event_recall * 100).toFixed(1) }}%</td>
+                    <td class="num">{{ (model.event.event_f1 * 100).toFixed(1) }}%</td>
+                    <td class="num">{{ Number(model.event.false_alarms_per_minute).toFixed(2) }}</td>
+                    <td class="num">{{ (model.event.count_exact_rate * 100).toFixed(1) }}%</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
-          </div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th class="label-col">模型与特征</th>
-                  <th class="num">阈值</th>
-                  <th class="num">窗口精确率</th>
-                  <th class="num">窗口召回率</th>
-                  <th class="num">事件精确率</th>
-                  <th class="num">事件召回率</th>
-                  <th class="num">事件 F1</th>
-                  <th class="num">误报/分钟</th>
-                  <th class="num">计数全对率</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="row in experimentReport.development.configs" :key="row.id" :class="{ best: Number(row.event.event_f1) === bestDevelopmentF1 }">
-                  <th class="label-col">
-                    <span class="row-title">{{ row.model_name }}</span>
-                    <small>{{ row.feature_name }}</small>
-                  </th>
-                  <td class="num">{{ Number(row.threshold.mean).toFixed(2) }}</td>
-                  <td class="num">{{ (row.window.precision * 100).toFixed(1) }}%</td>
-                  <td class="num">{{ (row.window.recall * 100).toFixed(1) }}%</td>
-                  <td class="num">{{ (row.event.event_precision * 100).toFixed(1) }}%</td>
-                  <td class="num">{{ (row.event.event_recall * 100).toFixed(1) }}%</td>
-                  <td class="num">{{ (row.event.event_f1 * 100).toFixed(1) }}%</td>
-                  <td class="num">{{ Number(row.event.false_alarms_per_minute).toFixed(2) }}</td>
-                  <td class="num">{{ (row.event.count_exact_rate * 100).toFixed(1) }}%</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p class="table-conclusion">{{ experimentReport.development?.ranking_rule || experimentReport.ranking_rule }}</p>
-        </section>
+          </section>
 
-        <section class="card content-card" v-if="experimentReport.final">
-          <div class="card-head">
-            <div>
-              <h3>默认演示模型 Fold10 条件测试</h3>
-              <p class="card-sub">{{ experimentReport.final.model_name }} · {{ experimentReport.final.feature_name }}，阈值 {{ Number(experimentReport.final.threshold).toFixed(2) }}，合并间隔 {{ Number(experimentReport.final.merge_gap).toFixed(2) }} 秒。</p>
+          <section class="card content-card" v-if="experimentReport.development?.configs?.length">
+            <div class="card-head">
+              <div>
+                <h3>开发阶段特征对照</h3>
+                <p class="card-sub">Fold1–9 交叉验证，3 种特征配置使用相同的逻辑回归分类器。</p>
+              </div>
             </div>
-          </div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th class="label-col">测试条件</th>
-                  <th class="num">真值事件</th>
-                  <th class="num">命中</th>
-                  <th class="num">事件精确率</th>
-                  <th class="num">事件召回率</th>
-                  <th class="num">事件 F1</th>
-                  <th class="num">误报事件</th>
-                  <th class="num">重复/碎片</th>
-                  <th class="num">计数误差</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="row in [experimentReport.final.event, ...Object.values(experimentReport.final.event_by_condition)]" :key="row.name || 'all'">
-                  <th class="label-col">{{ row.name || '全部条件' }}</th>
-                  <td class="num">{{ row.truth_event_count }}</td>
-                  <td class="num">{{ row.matched_event_count }}</td>
-                  <td class="num">{{ (row.event_precision * 100).toFixed(1) }}%</td>
-                  <td class="num">{{ (row.event_recall * 100).toFixed(1) }}%</td>
-                  <td class="num">{{ (row.event_f1 * 100).toFixed(1) }}%</td>
-                  <td class="num">{{ row.false_alarm_count }}</td>
-                  <td class="num">{{ row.duplicate_or_fragment_event_count }}</td>
-                  <td class="num">{{ row.mean_absolute_count_error ?? row.count_error }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p class="table-conclusion" v-if="experimentReport.final_demo">
-            30 秒验收录音：命中 {{ experimentReport.final_demo.matched_event_count }}/{{ experimentReport.final_demo.truth_event_count }}，误报 {{ experimentReport.final_demo.false_alarm_count }}，重复/碎片 {{ experimentReport.final_demo.duplicate_or_fragment_event_count }}。
-          </p>
-        </section>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th class="label-col">模型与特征</th>
+                    <th class="num">阈值</th>
+                    <th class="num">窗口精确率</th>
+                    <th class="num">窗口召回率</th>
+                    <th class="num">事件精确率</th>
+                    <th class="num">事件召回率</th>
+                    <th class="num">事件 F1</th>
+                    <th class="num">误报/分钟</th>
+                    <th class="num">计数全对率</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="row in experimentReport.development.configs" :key="row.id" :class="{ best: Number(row.event.event_f1) === bestDevelopmentF1 }">
+                    <th class="label-col">
+                      <span class="row-title">{{ row.model_name }}</span>
+                      <small>{{ row.feature_name }}</small>
+                    </th>
+                    <td class="num">{{ Number(row.threshold.mean).toFixed(2) }}</td>
+                    <td class="num">{{ (row.window.precision * 100).toFixed(1) }}%</td>
+                    <td class="num">{{ (row.window.recall * 100).toFixed(1) }}%</td>
+                    <td class="num">{{ (row.event.event_precision * 100).toFixed(1) }}%</td>
+                    <td class="num">{{ (row.event.event_recall * 100).toFixed(1) }}%</td>
+                    <td class="num">{{ (row.event.event_f1 * 100).toFixed(1) }}%</td>
+                    <td class="num">{{ Number(row.event.false_alarms_per_minute).toFixed(2) }}</td>
+                    <td class="num">{{ (row.event.count_exact_rate * 100).toFixed(1) }}%</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="table-conclusion">{{ experimentReport.development?.ranking_rule || experimentReport.ranking_rule }}</p>
+          </section>
 
-        <section class="card content-card selection-card" v-if="experimentReport.selection">
-          <h3>最终选择依据</h3>
-          <p>{{ experimentReport.selection.primary_reason }}</p>
-          <p>{{ experimentReport.selection.comparison_reason }}</p>
-        </section>
+          <section class="card content-card" v-if="experimentReport.final">
+            <div class="card-head">
+              <div>
+                <h3>原版默认模型 Fold10 条件测试</h3>
+                <p class="card-sub">{{ experimentReport.final.model_name }} · {{ experimentReport.final.feature_name }}，阈值 {{ Number(experimentReport.final.threshold).toFixed(2) }}，合并间隔 {{ Number(experimentReport.final.merge_gap).toFixed(2) }} 秒。</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th class="label-col">测试条件</th>
+                    <th class="num">真值事件</th>
+                    <th class="num">命中</th>
+                    <th class="num">事件精确率</th>
+                    <th class="num">事件召回率</th>
+                    <th class="num">事件 F1</th>
+                    <th class="num">误报事件</th>
+                    <th class="num">重复/碎片</th>
+                    <th class="num">计数误差</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="row in [experimentReport.final.event, ...Object.values(experimentReport.final.event_by_condition)]" :key="row.name || 'all'">
+                    <th class="label-col">{{ row.name || '全部条件' }}</th>
+                    <td class="num">{{ row.truth_event_count }}</td>
+                    <td class="num">{{ row.matched_event_count }}</td>
+                    <td class="num">{{ (row.event_precision * 100).toFixed(1) }}%</td>
+                    <td class="num">{{ (row.event_recall * 100).toFixed(1) }}%</td>
+                    <td class="num">{{ (row.event_f1 * 100).toFixed(1) }}%</td>
+                    <td class="num">{{ row.false_alarm_count }}</td>
+                    <td class="num">{{ row.duplicate_or_fragment_event_count }}</td>
+                    <td class="num">{{ row.mean_absolute_count_error ?? row.count_error }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="table-conclusion" v-if="experimentReport.final_demo">
+              30 秒验收录音：命中 {{ experimentReport.final_demo.matched_event_count }}/{{ experimentReport.final_demo.truth_event_count }}，误报 {{ experimentReport.final_demo.false_alarm_count }}，重复/碎片 {{ experimentReport.final_demo.duplicate_or_fragment_event_count }}。
+            </p>
+          </section>
 
-        <details class="limitations-panel">
-          <summary>实验局限性</summary>
-          <div class="limitations-body">
-            <p v-if="experimentReport.protocol">
-              <strong>测试说明：</strong>{{ experimentReport.protocol.fold10_role }} {{ experimentReport.protocol.event_test }} {{ experimentReport.protocol.window_label_caveat }}
-            </p>
-            <p v-if="experimentReport.energy_gate">
-              <strong>静音尾音过滤：</strong>{{ experimentReport.energy_gate.method }} {{ experimentReport.energy_gate.known_tradeoff }}
-            </p>
-            <p v-if="experimentReport.old_demo_under_final_model">
-              <strong>历史录音：</strong>旧 30 秒录音在默认模型下命中 {{ experimentReport.old_demo_under_final_model.matched_event_count }}/{{ experimentReport.old_demo_under_final_model.truth_event_count }}，保留作历史对照。
-            </p>
-            <p v-if="experimentReport.real_road">
-              <strong>真实道路录音：</strong>{{ experimentReport.real_road.status === 'not_available' ? experimentReport.real_road.reason : '已单独评估；请查看真实道路报告。' }}
-            </p>
-            <ul v-if="experimentReport.limitations?.length">
-              <li v-for="item in experimentReport.limitations" :key="item">{{ item }}</li>
-            </ul>
-          </div>
-        </details>
-      </template>
-      <p v-else class="empty-state">暂无实验结果，请先运行实验脚本生成报告。</p>
+          <section class="card content-card selection-card" v-if="experimentReport.selection">
+            <h3>原版模型选择依据</h3>
+            <p>{{ experimentReport.selection.primary_reason }}</p>
+            <p>{{ experimentReport.selection.comparison_reason }}</p>
+          </section>
+
+          <details class="limitations-panel">
+            <summary>实验局限性</summary>
+            <div class="limitations-body">
+              <p v-if="experimentReport.protocol">
+                <strong>测试说明：</strong>{{ experimentReport.protocol.fold10_role }} {{ experimentReport.protocol.event_test }} {{ experimentReport.protocol.window_label_caveat }}
+              </p>
+              <p v-if="experimentReport.energy_gate">
+                <strong>静音尾音过滤：</strong>{{ experimentReport.energy_gate.method }} {{ experimentReport.energy_gate.known_tradeoff }}
+              </p>
+              <p v-if="experimentReport.old_demo_under_final_model">
+                <strong>历史录音：</strong>旧 30 秒录音在原版默认模型下命中 {{ experimentReport.old_demo_under_final_model.matched_event_count }}/{{ experimentReport.old_demo_under_final_model.truth_event_count }}，保留作历史对照。
+              </p>
+              <p v-if="experimentReport.real_road">
+                <strong>真实道路录音：</strong>{{ experimentReport.real_road.status === 'not_available' ? experimentReport.real_road.reason : '已单独评估；请查看真实道路报告。' }}
+              </p>
+              <ul v-if="experimentReport.limitations?.length">
+                <li v-for="item in experimentReport.limitations" :key="item">{{ item }}</li>
+              </ul>
+            </div>
+          </details>
+        </template>
+        <p v-else class="empty-state">暂时无法读取历史报告。<button type="button" class="btn btn-secondary btn-sm" @click="loadMetrics">重试</button></p>
+      </details>
     </section>
 
     <!-- 数据与方法 -->
     <section v-show="activeTab === 'method'" class="page-view" aria-label="数据与方法">
       <div class="section-intro">
         <h2>数据与方法</h2>
-        <p>从 UrbanSound8K 音频到鸣笛事件的完整处理流程。</p>
+        <p>用 UrbanSound8K 和 ESC-50 的录音训练模型，并在独立的干扰声样本上检查误触发。</p>
       </div>
       <div class="steps">
         <article class="card step-card">
@@ -1081,7 +1109,8 @@ onBeforeUnmount(() => {
           <div class="step-body">
             <h3>数据整理</h3>
             <p class="step-meta">UrbanSound8K · 4 类 · 3358 段 · 单声道 · 16 kHz · 保留 Fold1–10</p>
-            <p>正样本为汽车鸣笛（car_horn），负样本为发动机怠速（engine_idling）、警笛（siren）和空调（air_conditioner），保留数据集预设的 Fold1–Fold10 分组。</p>
+            <p>UrbanSound8K 中的汽车鸣笛作为正样本，发动机怠速、警笛和空调作为背景样本。另选一批 ESC-50 环境声，按整段类别作为弱标注的负样本加入训练。</p>
+            <p>单独留出 106 段 ESC-50 环境声和施工声做抗干扰测试。这些录音未逐段人工复核，与训练集没有同源录音。</p>
             <p>读取音频时统一为单声道并重采样到 16 kHz，短帧分帧参数为帧长 25 ms、帧移 10 ms。</p>
           </div>
         </article>
@@ -1089,27 +1118,30 @@ onBeforeUnmount(() => {
           <span class="step-index">2</span>
           <div class="step-body">
             <h3>特征提取</h3>
-            <p class="step-meta">MFCC 13 维均值/标准差 + 一阶差分 + 4 个频谱统计量（60 维）｜Log-Mel 40 维均值/标准差（80 维）</p>
-            <p>对每一帧提取梅尔频率倒谱系数（MFCC），再统计每个分析窗口内各维系数的均值和标准差。MFCC 主模型在此基础上加入一阶差分与频谱质心、带宽、滚降、平坦度统计量。</p>
-            <p>Log-Mel 特征使用 40 个梅尔滤波器组，取对数后统计窗口内的均值与标准差，作为改进对比模型。</p>
+            <p class="step-meta">MFCC 60 维 · Log-Mel 80 维</p>
+            <p>提取特征时用 160 Hz 高通滤波器减弱风噪和低频轰鸣。回放和底噪能量判断仍使用原始信号。</p>
+            <p>MFCC 模型逐帧提取 13 个梅尔频率倒谱系数，沿时间轴计算一阶差分。将系数、差分和频谱质心、带宽、滚降频率、平坦度分别取均值和标准差，得到 60 维特征。</p>
+            <p>Log-Mel 模型对 40 个梅尔频带的能量取对数，再计算每个频带的均值和标准差，得到 80 维特征。</p>
           </div>
         </article>
         <article class="card step-card">
           <span class="step-index">3</span>
           <div class="step-body">
             <h3>模型训练与验证</h3>
-            <p class="step-meta">逻辑回归（class_weight=balanced）｜Fold1–9 训练，Fold10 验收｜开发折事件级对照</p>
-            <p>两个模型都使用逻辑回归二分类器，按 UrbanSound8K 官方 fold 划分进行 10 折交叉验证与开发阶段对照，并用受控混合录音选择阈值与合并间隔。</p>
-            <p>MFCC 主模型阈值为 0.25、Log-Mel 对比模型阈值为 0.70，合并间隔均为 0.50 秒；开发阶段保留窗口级与事件级精确率、召回率、F1 及误报统计。</p>
+            <p class="step-meta">逻辑回归 · UrbanSound8K 官方分组 · 10 折交叉验证</p>
+            <p>每轮留出一折评估，用其余九折和单独的 ESC-50 训练样本拟合逻辑回归。只在训练集内找出易误触发的背景窗口，增加其权重后重新拟合。</p>
+            <p>将同一训练折内的鸣笛和背景声按 0、6、12 dB 三种信噪比混合，模拟不同噪声强度。网页使用留出第 10 折时训练的模型。</p>
+            <p v-for="model in models" :key="model.id">{{ model.name }} 默认阈值 {{ Number(model.threshold).toFixed(2) }}，事件合并间隔 {{ Number(model.merge_gap).toFixed(2) }} 秒。</p>
           </div>
         </article>
         <article class="card step-card">
           <span class="step-index">4</span>
           <div class="step-body">
             <h3>滑动窗口检测与事件合并</h3>
-            <p class="step-meta">分析窗口 0.5 秒 · 步长 0.25 秒 · 合并间隔 0.50 秒 · 静音能量过滤约 8 dB</p>
-            <p>对连续录音逐窗提取特征并计算鸣笛概率；概率达到阈值且通过静音能量过滤的窗口标记为阳性，相邻阳性窗口在合并间隔内合并为同一事件。</p>
-            <p>事件起止时间按首个/末个阳性窗口中心估计，输出开始时间、结束时间、持续时长与置信分数；事件边界精度约 ±0.25 秒。</p>
+            <p v-if="activeModel" class="step-meta">{{ activeModel.name }} · 分析窗口 {{ activeModel.window_seconds }} 秒 · 步长 {{ activeModel.hop_seconds }} 秒</p>
+            <p>整段录音不足一个窗口时，镜像补齐后检测一次。较长录音只分析完整窗口，忽略末尾不足一窗的部分。</p>
+            <p>过滤低于底噪门限的窗口。根据谐波强度、窗口均方根振幅（RMS）相对底噪的增幅和相邻窗口的分数，调整鸣笛置信分数。</p>
+            <p>达到阈值的窗口可触发鸣笛。相邻窗口若达到阈值的 55% 但低于完整阈值，只能延伸已触发的事件。最后按设定间隔合并事件并估计起止时间。</p>
           </div>
         </article>
         <article class="card step-card">
@@ -1118,7 +1150,7 @@ onBeforeUnmount(() => {
             <h3>回放、导出与评估</h3>
             <p class="step-meta">事件级匹配 IoU ≥ 0.3 · 漏检 / 误报 / 重复 / 计数误差</p>
             <p>检测完成后可在波形上点击区间回放、在事件列表中跳转播放，并导出 CSV 事件清单。</p>
-            <p>评估时用事件级一对一匹配统计命中、漏检、误报、重复/碎片合并及计数误差；受控混合录音的真值来自鸣笛插入时间。</p>
+            <p>受控混合录音按插入时间标记鸣笛，依据时间区间重叠程度逐个匹配检测事件。UrbanSound8K 原始录音只有整段类别标签，用于统计有无触发，无法精确判断具体片段是否误报。</p>
           </div>
         </article>
       </div>
@@ -1126,7 +1158,7 @@ onBeforeUnmount(() => {
 
     <footer class="site-footer">
       <span>汽车鸣笛检测课程设计</span>
-      <span>MFCC 主模型 + Log-Mel 改进对比 · 逻辑回归 · 滑动窗口</span>
+      <span>MFCC / Log-Mel · 逻辑回归 · 滑动窗口</span>
     </footer>
 
     <div v-if="libraryOpen" class="modal-overlay" @click.self="libraryOpen = false">
@@ -1143,12 +1175,13 @@ onBeforeUnmount(() => {
           <select v-model="libraryClass" aria-label="按类别筛选">
             <option value="all">全部类别</option>
             <option value="demo">合成演示录音</option>
+              <option value="noise">干扰声测试集</option>
             <option value="car_horn">汽车鸣笛</option>
             <option value="siren">警笛</option>
             <option value="engine_idling">发动机怠速</option>
             <option value="air_conditioner">空调</option>
           </select>
-          <select v-model="libraryFold" aria-label="按 Fold 筛选">
+            <select v-model="libraryFold" :disabled="libraryClass === 'noise'" aria-label="按 Fold 筛选">
             <option value="all">全部 Fold</option>
             <option v-for="fold in 10" :key="fold" :value="String(fold)">Fold {{ fold }}</option>
           </select>
@@ -1166,7 +1199,7 @@ onBeforeUnmount(() => {
           >
             <span class="library-kind" :class="`kind-${item.class}`">{{ item.class_name }}</span>
             <span class="library-filename" :title="item.name">{{ item.name }}</span>
-            <span class="library-fold">{{ item.fold ? `Fold ${item.fold}` : '30 秒演示' }}</span>
+            <span class="library-fold">{{ item.source_label || (item.fold ? `Fold ${item.fold}` : '30 秒演示') }}</span>
             <span class="library-arrow" aria-hidden="true">›</span>
           </button>
         </div>

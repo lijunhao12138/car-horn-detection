@@ -1,0 +1,903 @@
+{
+  "unit": "clip",
+  "threshold_policy": "fixed across 10 official folds",
+  "noise_train_counts": {
+    "mouse_click": 10,
+    "footsteps": 10,
+    "train": 10,
+    "door_wood_knock": 10,
+    "rain": 10,
+    "glass_breaking": 10,
+    "clapping": 10,
+    "airplane": 10,
+    "hand_saw": 10,
+    "keyboard_typing": 10,
+    "wind": 10,
+    "clock_alarm": 10,
+    "vacuum_cleaner": 10,
+    "chainsaw": 10,
+    "siren": 9,
+    "helicopter": 7,
+    "dog": 6,
+    "engine": 2
+  },
+  "note": "原库仅有整段弱标签。Fold10 已在开发期间查看，外部测试集未经人工复核。受控录音按插入区间与检测区间 IoU >= 0.30 一对一匹配。",
+  "models": [
+    {
+      "id": "mfcc",
+      "name": "MFCC 特征（课设要求）",
+      "training": {
+        "noise_revision": 1,
+        "id": "mfcc",
+        "model": "logistic_regression",
+        "display_name": "MFCC 特征（课设要求）",
+        "role": "primary",
+        "description": "13 维 MFCC 均值与标准差、一阶差分和 4 个频谱统计量。先抑制低频轰鸣，再结合谐波、音量变化和相邻窗口调整分数。",
+        "trained_on_folds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "feature_mode": "mfcc_delta_spectral",
+        "feature_dimensions": 60,
+        "threshold": 0.8,
+        "merge_gap": 0.5,
+        "rise_weight": 1.2,
+        "background_weight": 0.25,
+        "background_clips": 164,
+        "mixtures": 1182,
+        "difficult_windows": 3126
+      },
+      "before": {
+        "negative_count": 276,
+        "triggered": 109,
+        "positive_count": 33,
+        "hits": 26,
+        "by_class": {
+          "air_conditioner": {
+            "count": 100,
+            "triggered": 32
+          },
+          "engine_idling": {
+            "count": 93,
+            "triggered": 26
+          },
+          "siren": {
+            "count": 83,
+            "triggered": 51
+          }
+        },
+        "extra": {
+          "count": 106,
+          "triggered": 77
+        },
+        "extra_by_class": {
+          "siren": {
+            "count": 8,
+            "triggered": 7
+          },
+          "drilling": {
+            "count": 9,
+            "triggered": 8
+          },
+          "clock_alarm": {
+            "count": 8,
+            "triggered": 4
+          },
+          "rain": {
+            "count": 8,
+            "triggered": 8
+          },
+          "train": {
+            "count": 8,
+            "triggered": 7
+          },
+          "airplane": {
+            "count": 8,
+            "triggered": 4
+          },
+          "chainsaw": {
+            "count": 8,
+            "triggered": 6
+          },
+          "hand_saw": {
+            "count": 8,
+            "triggered": 6
+          },
+          "helicopter": {
+            "count": 8,
+            "triggered": 7
+          },
+          "vacuum_cleaner": {
+            "count": 8,
+            "triggered": 4
+          },
+          "wind": {
+            "count": 8,
+            "triggered": 3
+          },
+          "jackhammer": {
+            "count": 9,
+            "triggered": 8
+          },
+          "engine": {
+            "count": 8,
+            "triggered": 5
+          }
+        },
+        "demo": {
+          "matched": 3,
+          "truth": 3,
+          "detected": 3
+        },
+        "details": {
+          "clean": {
+            "matched": 3,
+            "truth": 3,
+            "detected": 3
+          },
+          "siren": {
+            "matched": 3,
+            "truth": 3,
+            "detected": 4
+          },
+          "engine": {
+            "matched": 3,
+            "truth": 3,
+            "detected": 3
+          }
+        },
+        "event_f1": 0.9474
+      },
+      "after": {
+        "negative_count": 276,
+        "triggered": 20,
+        "positive_count": 33,
+        "hits": 28,
+        "by_class": {
+          "air_conditioner": {
+            "count": 100,
+            "triggered": 0
+          },
+          "engine_idling": {
+            "count": 93,
+            "triggered": 0
+          },
+          "siren": {
+            "count": 83,
+            "triggered": 20
+          }
+        },
+        "extra": {
+          "count": 106,
+          "triggered": 16
+        },
+        "extra_by_class": {
+          "siren": {
+            "count": 8,
+            "triggered": 4
+          },
+          "drilling": {
+            "count": 9,
+            "triggered": 3
+          },
+          "clock_alarm": {
+            "count": 8,
+            "triggered": 1
+          },
+          "rain": {
+            "count": 8,
+            "triggered": 0
+          },
+          "train": {
+            "count": 8,
+            "triggered": 0
+          },
+          "airplane": {
+            "count": 8,
+            "triggered": 0
+          },
+          "chainsaw": {
+            "count": 8,
+            "triggered": 4
+          },
+          "hand_saw": {
+            "count": 8,
+            "triggered": 1
+          },
+          "helicopter": {
+            "count": 8,
+            "triggered": 1
+          },
+          "vacuum_cleaner": {
+            "count": 8,
+            "triggered": 1
+          },
+          "wind": {
+            "count": 8,
+            "triggered": 1
+          },
+          "jackhammer": {
+            "count": 9,
+            "triggered": 0
+          },
+          "engine": {
+            "count": 8,
+            "triggered": 0
+          }
+        },
+        "demo": {
+          "matched": 3,
+          "truth": 3,
+          "detected": 3
+        },
+        "details": {
+          "clean": {
+            "matched": 3,
+            "truth": 3,
+            "detected": 3
+          },
+          "siren": {
+            "matched": 3,
+            "truth": 3,
+            "detected": 3
+          },
+          "engine": {
+            "matched": 3,
+            "truth": 3,
+            "detected": 3
+          }
+        },
+        "event_f1": 1.0
+      },
+      "folds": [
+        {
+          "fold": 1,
+          "difficult_windows": 2997,
+          "hits": 27,
+          "positive_count": 36,
+          "triggered": 20,
+          "negative_count": 282,
+          "precision": 0.574468085106383,
+          "recall": 0.75,
+          "accuracy": 0.9088050314465409,
+          "f1": 0.6506024096385542
+        },
+        {
+          "fold": 2,
+          "difficult_windows": 3038,
+          "hits": 35,
+          "positive_count": 42,
+          "triggered": 17,
+          "negative_count": 291,
+          "precision": 0.6730769230769231,
+          "recall": 0.8333333333333334,
+          "accuracy": 0.9279279279279279,
+          "f1": 0.7446808510638298
+        },
+        {
+          "fold": 3,
+          "difficult_windows": 3263,
+          "hits": 41,
+          "positive_count": 43,
+          "triggered": 13,
+          "negative_count": 326,
+          "precision": 0.7592592592592593,
+          "recall": 0.9534883720930233,
+          "accuracy": 0.959349593495935,
+          "f1": 0.845360824742268
+        },
+        {
+          "fold": 4,
+          "difficult_windows": 2469,
+          "hits": 32,
+          "positive_count": 59,
+          "triggered": 7,
+          "negative_count": 373,
+          "precision": 0.8205128205128205,
+          "recall": 0.5423728813559322,
+          "accuracy": 0.9212962962962963,
+          "f1": 0.6530612244897959
+        },
+        {
+          "fold": 5,
+          "difficult_windows": 3375,
+          "hits": 91,
+          "positive_count": 98,
+          "triggered": 4,
+          "negative_count": 278,
+          "precision": 0.9578947368421052,
+          "recall": 0.9285714285714286,
+          "accuracy": 0.9707446808510638,
+          "f1": 0.9430051813471503
+        },
+        {
+          "fold": 6,
+          "difficult_windows": 3066,
+          "hits": 20,
+          "positive_count": 28,
+          "triggered": 7,
+          "negative_count": 281,
+          "precision": 0.7407407407407407,
+          "recall": 0.7142857142857143,
+          "accuracy": 0.9514563106796117,
+          "f1": 0.7272727272727273
+        },
+        {
+          "fold": 7,
+          "difficult_windows": 3145,
+          "hits": 23,
+          "positive_count": 28,
+          "triggered": 17,
+          "negative_count": 283,
+          "precision": 0.575,
+          "recall": 0.8214285714285714,
+          "accuracy": 0.9292604501607717,
+          "f1": 0.6764705882352942
+        },
+        {
+          "fold": 8,
+          "difficult_windows": 2947,
+          "hits": 29,
+          "positive_count": 30,
+          "triggered": 50,
+          "negative_count": 268,
+          "precision": 0.3670886075949367,
+          "recall": 0.9666666666666667,
+          "accuracy": 0.8288590604026845,
+          "f1": 0.5321100917431193
+        },
+        {
+          "fold": 9,
+          "difficult_windows": 3180,
+          "hits": 26,
+          "positive_count": 32,
+          "triggered": 23,
+          "negative_count": 271,
+          "precision": 0.5306122448979592,
+          "recall": 0.8125,
+          "accuracy": 0.9042904290429042,
+          "f1": 0.6419753086419753
+        },
+        {
+          "fold": 10,
+          "difficult_windows": 3126,
+          "hits": 28,
+          "positive_count": 33,
+          "triggered": 20,
+          "negative_count": 276,
+          "precision": 0.5833333333333334,
+          "recall": 0.8484848484848485,
+          "accuracy": 0.919093851132686,
+          "f1": 0.691358024691358
+        }
+      ],
+      "overall": {
+        "hits": 352,
+        "positive_count": 429,
+        "triggered": 178,
+        "negative_count": 2929,
+        "precision": 0.6641509433962264,
+        "recall": 0.8205128205128205,
+        "accuracy": 0.9240619416319238,
+        "f1": 0.7340980187695516
+      },
+      "fold10_short": {
+        "hits": 3,
+        "positive_count": 4,
+        "triggered": 0,
+        "negative_count": 0,
+        "precision": 1.0,
+        "recall": 0.75,
+        "accuracy": 0.75,
+        "f1": 0.8571428571428571
+      },
+      "fold10_complete": {
+        "hits": 25,
+        "positive_count": 29,
+        "triggered": 20,
+        "negative_count": 276,
+        "precision": 0.5555555555555556,
+        "recall": 0.8620689655172413,
+        "accuracy": 0.921311475409836,
+        "f1": 0.6756756756756757
+      },
+      "short": {
+        "hits": 51,
+        "positive_count": 79,
+        "triggered": 0,
+        "negative_count": 4,
+        "precision": 1.0,
+        "recall": 0.6455696202531646,
+        "accuracy": 0.6626506024096386,
+        "f1": 0.7846153846153846
+      },
+      "complete": {
+        "hits": 301,
+        "positive_count": 350,
+        "triggered": 178,
+        "negative_count": 2925,
+        "precision": 0.6283924843423799,
+        "recall": 0.86,
+        "accuracy": 0.9306870229007633,
+        "f1": 0.7261761158021713
+      },
+      "original_cv": {
+        "overall": {
+          "hits": 336,
+          "positive_count": 429,
+          "triggered": 1113,
+          "negative_count": 2929,
+          "precision": 0.2318840579710145,
+          "recall": 0.7832167832167832,
+          "accuracy": 0.6408576533650983,
+          "f1": 0.35782747603833864
+        },
+        "short": {
+          "hits": 0,
+          "positive_count": 79,
+          "triggered": 0,
+          "negative_count": 4,
+          "precision": 0.0,
+          "recall": 0.0,
+          "accuracy": 0.04819277108433735,
+          "f1": 0.0
+        },
+        "complete": {
+          "hits": 336,
+          "positive_count": 350,
+          "triggered": 1113,
+          "negative_count": 2925,
+          "precision": 0.2318840579710145,
+          "recall": 0.96,
+          "accuracy": 0.6558778625954198,
+          "f1": 0.3735408560311284
+        }
+      }
+    },
+    {
+      "id": "logmel",
+      "name": "Log-Mel 改进对比（80 维）",
+      "training": {
+        "noise_revision": 1,
+        "id": "logmel",
+        "model": "logistic_regression",
+        "display_name": "Log-Mel 改进对比（80 维）",
+        "role": "comparison",
+        "description": "40 个对数梅尔频带的均值与标准差。先抑制低频轰鸣，再结合谐波、音量变化和相邻窗口调整分数。",
+        "trained_on_folds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "feature_mode": "logmel",
+        "feature_dimensions": 80,
+        "threshold": 0.8,
+        "merge_gap": 0.5,
+        "rise_weight": 1.4,
+        "background_weight": 0.25,
+        "background_clips": 164,
+        "mixtures": 1182,
+        "difficult_windows": 2320
+      },
+      "before": {
+        "negative_count": 276,
+        "triggered": 41,
+        "positive_count": 33,
+        "hits": 26,
+        "by_class": {
+          "air_conditioner": {
+            "count": 100,
+            "triggered": 2
+          },
+          "engine_idling": {
+            "count": 93,
+            "triggered": 2
+          },
+          "siren": {
+            "count": 83,
+            "triggered": 37
+          }
+        },
+        "extra": {
+          "count": 106,
+          "triggered": 45
+        },
+        "extra_by_class": {
+          "siren": {
+            "count": 8,
+            "triggered": 7
+          },
+          "drilling": {
+            "count": 9,
+            "triggered": 7
+          },
+          "clock_alarm": {
+            "count": 8,
+            "triggered": 4
+          },
+          "rain": {
+            "count": 8,
+            "triggered": 6
+          },
+          "train": {
+            "count": 8,
+            "triggered": 3
+          },
+          "airplane": {
+            "count": 8,
+            "triggered": 3
+          },
+          "chainsaw": {
+            "count": 8,
+            "triggered": 3
+          },
+          "hand_saw": {
+            "count": 8,
+            "triggered": 2
+          },
+          "helicopter": {
+            "count": 8,
+            "triggered": 4
+          },
+          "vacuum_cleaner": {
+            "count": 8,
+            "triggered": 3
+          },
+          "wind": {
+            "count": 8,
+            "triggered": 3
+          },
+          "jackhammer": {
+            "count": 9,
+            "triggered": 0
+          },
+          "engine": {
+            "count": 8,
+            "triggered": 0
+          }
+        },
+        "demo": {
+          "matched": 3,
+          "truth": 3,
+          "detected": 3
+        },
+        "details": {
+          "clean": {
+            "matched": 3,
+            "truth": 3,
+            "detected": 3
+          },
+          "siren": {
+            "matched": 3,
+            "truth": 3,
+            "detected": 3
+          },
+          "engine": {
+            "matched": 3,
+            "truth": 3,
+            "detected": 3
+          }
+        },
+        "event_f1": 1.0
+      },
+      "after": {
+        "negative_count": 276,
+        "triggered": 15,
+        "positive_count": 33,
+        "hits": 27,
+        "by_class": {
+          "air_conditioner": {
+            "count": 100,
+            "triggered": 0
+          },
+          "engine_idling": {
+            "count": 93,
+            "triggered": 0
+          },
+          "siren": {
+            "count": 83,
+            "triggered": 15
+          }
+        },
+        "extra": {
+          "count": 106,
+          "triggered": 21
+        },
+        "extra_by_class": {
+          "siren": {
+            "count": 8,
+            "triggered": 4
+          },
+          "drilling": {
+            "count": 9,
+            "triggered": 5
+          },
+          "clock_alarm": {
+            "count": 8,
+            "triggered": 0
+          },
+          "rain": {
+            "count": 8,
+            "triggered": 1
+          },
+          "train": {
+            "count": 8,
+            "triggered": 0
+          },
+          "airplane": {
+            "count": 8,
+            "triggered": 1
+          },
+          "chainsaw": {
+            "count": 8,
+            "triggered": 4
+          },
+          "hand_saw": {
+            "count": 8,
+            "triggered": 1
+          },
+          "helicopter": {
+            "count": 8,
+            "triggered": 1
+          },
+          "vacuum_cleaner": {
+            "count": 8,
+            "triggered": 2
+          },
+          "wind": {
+            "count": 8,
+            "triggered": 2
+          },
+          "jackhammer": {
+            "count": 9,
+            "triggered": 0
+          },
+          "engine": {
+            "count": 8,
+            "triggered": 0
+          }
+        },
+        "demo": {
+          "matched": 3,
+          "truth": 3,
+          "detected": 3
+        },
+        "details": {
+          "clean": {
+            "matched": 3,
+            "truth": 3,
+            "detected": 3
+          },
+          "siren": {
+            "matched": 3,
+            "truth": 3,
+            "detected": 3
+          },
+          "engine": {
+            "matched": 3,
+            "truth": 3,
+            "detected": 3
+          }
+        },
+        "event_f1": 1.0
+      },
+      "folds": [
+        {
+          "fold": 1,
+          "difficult_windows": 2248,
+          "hits": 28,
+          "positive_count": 36,
+          "triggered": 6,
+          "negative_count": 282,
+          "precision": 0.8235294117647058,
+          "recall": 0.7777777777777778,
+          "accuracy": 0.9559748427672956,
+          "f1": 0.8
+        },
+        {
+          "fold": 2,
+          "difficult_windows": 2199,
+          "hits": 32,
+          "positive_count": 42,
+          "triggered": 2,
+          "negative_count": 291,
+          "precision": 0.9411764705882353,
+          "recall": 0.7619047619047619,
+          "accuracy": 0.963963963963964,
+          "f1": 0.8421052631578947
+        },
+        {
+          "fold": 3,
+          "difficult_windows": 2413,
+          "hits": 40,
+          "positive_count": 43,
+          "triggered": 3,
+          "negative_count": 326,
+          "precision": 0.9302325581395349,
+          "recall": 0.9302325581395349,
+          "accuracy": 0.983739837398374,
+          "f1": 0.9302325581395349
+        },
+        {
+          "fold": 4,
+          "difficult_windows": 1970,
+          "hits": 45,
+          "positive_count": 59,
+          "triggered": 15,
+          "negative_count": 373,
+          "precision": 0.75,
+          "recall": 0.7627118644067796,
+          "accuracy": 0.9328703703703703,
+          "f1": 0.7563025210084033
+        },
+        {
+          "fold": 5,
+          "difficult_windows": 2035,
+          "hits": 80,
+          "positive_count": 98,
+          "triggered": 4,
+          "negative_count": 278,
+          "precision": 0.9523809523809523,
+          "recall": 0.8163265306122449,
+          "accuracy": 0.9414893617021277,
+          "f1": 0.8791208791208791
+        },
+        {
+          "fold": 6,
+          "difficult_windows": 2001,
+          "hits": 20,
+          "positive_count": 28,
+          "triggered": 31,
+          "negative_count": 281,
+          "precision": 0.39215686274509803,
+          "recall": 0.7142857142857143,
+          "accuracy": 0.8737864077669902,
+          "f1": 0.5063291139240507
+        },
+        {
+          "fold": 7,
+          "difficult_windows": 2051,
+          "hits": 24,
+          "positive_count": 28,
+          "triggered": 11,
+          "negative_count": 283,
+          "precision": 0.6857142857142857,
+          "recall": 0.8571428571428571,
+          "accuracy": 0.9517684887459807,
+          "f1": 0.7619047619047619
+        },
+        {
+          "fold": 8,
+          "difficult_windows": 2119,
+          "hits": 30,
+          "positive_count": 30,
+          "triggered": 38,
+          "negative_count": 268,
+          "precision": 0.4411764705882353,
+          "recall": 1.0,
+          "accuracy": 0.87248322147651,
+          "f1": 0.6122448979591837
+        },
+        {
+          "fold": 9,
+          "difficult_windows": 2337,
+          "hits": 26,
+          "positive_count": 32,
+          "triggered": 14,
+          "negative_count": 271,
+          "precision": 0.65,
+          "recall": 0.8125,
+          "accuracy": 0.933993399339934,
+          "f1": 0.7222222222222222
+        },
+        {
+          "fold": 10,
+          "difficult_windows": 2320,
+          "hits": 27,
+          "positive_count": 33,
+          "triggered": 15,
+          "negative_count": 276,
+          "precision": 0.6428571428571429,
+          "recall": 0.8181818181818182,
+          "accuracy": 0.9320388349514563,
+          "f1": 0.72
+        }
+      ],
+      "overall": {
+        "hits": 352,
+        "positive_count": 429,
+        "triggered": 139,
+        "negative_count": 2929,
+        "precision": 0.7169042769857433,
+        "recall": 0.8205128205128205,
+        "accuracy": 0.9356759976176295,
+        "f1": 0.7652173913043478
+      },
+      "fold10_short": {
+        "hits": 4,
+        "positive_count": 4,
+        "triggered": 0,
+        "negative_count": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "accuracy": 1.0,
+        "f1": 1.0
+      },
+      "fold10_complete": {
+        "hits": 23,
+        "positive_count": 29,
+        "triggered": 15,
+        "negative_count": 276,
+        "precision": 0.6052631578947368,
+        "recall": 0.7931034482758621,
+        "accuracy": 0.9311475409836065,
+        "f1": 0.6865671641791045
+      },
+      "short": {
+        "hits": 58,
+        "positive_count": 79,
+        "triggered": 0,
+        "negative_count": 4,
+        "precision": 1.0,
+        "recall": 0.7341772151898734,
+        "accuracy": 0.7469879518072289,
+        "f1": 0.8467153284671532
+      },
+      "complete": {
+        "hits": 294,
+        "positive_count": 350,
+        "triggered": 139,
+        "negative_count": 2925,
+        "precision": 0.6789838337182448,
+        "recall": 0.84,
+        "accuracy": 0.9404580152671755,
+        "f1": 0.7509578544061303
+      },
+      "original_cv": {
+        "overall": {
+          "hits": 312,
+          "positive_count": 429,
+          "triggered": 366,
+          "negative_count": 2929,
+          "precision": 0.46017699115044247,
+          "recall": 0.7272727272727273,
+          "accuracy": 0.8561643835616438,
+          "f1": 0.5636856368563685
+        },
+        "short": {
+          "hits": 0,
+          "positive_count": 79,
+          "triggered": 0,
+          "negative_count": 4,
+          "precision": 0.0,
+          "recall": 0.0,
+          "accuracy": 0.04819277108433735,
+          "f1": 0.0
+        },
+        "complete": {
+          "hits": 312,
+          "positive_count": 350,
+          "triggered": 366,
+          "negative_count": 2925,
+          "precision": 0.46017699115044247,
+          "recall": 0.8914285714285715,
+          "accuracy": 0.8766412213740458,
+          "f1": 0.6070038910505836
+        }
+      }
+    }
+  ]
+}

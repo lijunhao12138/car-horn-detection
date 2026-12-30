@@ -548,6 +548,7 @@ a {
 .model-option-top {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
 }
@@ -1233,6 +1234,100 @@ a {
   min-width: 900px;
 }
 
+.noise-report .card-head,
+.fold-selector {
+  flex-wrap: wrap;
+}
+
+.noise-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.noise-grid .data-table {
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.noise-grid th,
+.noise-grid td {
+  padding: 8px;
+}
+
+.noise-grid th:first-child {
+  width: 38%;
+  font-weight: 500;
+}
+
+.noise-grid th:first-child[scope="col"],
+.noise-grid strong {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.noise-grid small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.noise-grid td small {
+  display: block;
+}
+
+.noise-grid tr > :last-child {
+  background: var(--primary-soft);
+}
+
+.noise-grid tr > :last-child strong {
+  color: var(--primary);
+}
+
+.noise-grid .noise-category th {
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.noise-grid .progress-bar {
+  height: 4px;
+  margin-top: 4px;
+  background: var(--border);
+}
+
+.noise-grid td:nth-child(2) .progress-bar span {
+  background: #98A2B3;
+}
+
+.fold-selector {
+  display: flex;
+  gap: 6px;
+}
+
+.noise-report .extra-table,
+.noise-report .fold-table {
+  min-width: 600px;
+}
+
+.history-panel > summary,
+.noise-details > summary {
+  padding: 10px 0;
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.history-panel > summary {
+  margin-bottom: 14px;
+}
+
+.noise-details {
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
 .table-conclusion {
   margin-top: 12px;
   color: var(--muted);
@@ -1533,8 +1628,9 @@ a {
 }
 
 @media (max-width: 900px) {
-  .workspace-grid {
-    grid-template-columns: 1fr;
+  .workspace-grid,
+  .noise-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .side-column {
@@ -1569,6 +1665,10 @@ a {
 
   .player-head {
     flex-direction: column;
+  }
+
+  .recording-title {
+    max-width: 100%;
   }
 
   .recording-title h2 {
@@ -1617,6 +1717,17 @@ a {
 }
 
 @media (max-width: 480px) {
+  .noise-grid th,
+  .noise-grid td,
+  .noise-grid .noise-category th {
+    padding: 8px 4px;
+  }
+
+  .noise-grid .data-table,
+  .noise-grid .data-table .num {
+    font-size: 13px;
+  }
+
   .metric-grid {
     grid-template-columns: 1fr;
   }

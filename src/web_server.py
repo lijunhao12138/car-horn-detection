@@ -10,16 +10,14 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
-import numpy as np
-
-from audio_features import FEATURE_MODES, SAMPLE_RATE, extract_features, sliding_windows
+from audio_features import FEATURE_MODES, SAMPLE_RATE, analysis_windows, sliding_windows
 from event_postprocess import (
     ENERGY_ABSOLUTE_FLOOR,
     ENERGY_FLOOR_MULTIPLIER,
     ENERGY_FLOOR_QUANTILE,
     ENERGY_GATE_MAX_FRACTION_OF_PEAK,
     energy_gate_mask,
-    event_boundaries,
+    detect_events,
     window_rms,
 )
 from model_artifacts import load_artifact
@@ -35,6 +33,7 @@ FINAL_MODEL_PATH = ROOT / "outputs" / "final_model.joblib"
 LOGMEL_MODEL_PATH = ROOT / "outputs" / "final_model_logmel.joblib"
 LEGACY_MODEL_PATH = ROOT / "outputs" / "urbansound8k_fold10_model_0p5s.joblib"
 FINAL_REPORT_PATH = ROOT / "outputs" / "fair_experiment_report.json"
+NOISE_REPORT_PATH = ROOT / "outputs" / "noise_report.json"
 FINAL_DEMO_EVALUATION_PATH = ROOT / "outputs" / "final_demo_evaluation.json"
 UPLOAD_DIR = ROOT / "outputs" / "uploaded_audio"
 MAX_UPLOAD_BYTES = 100 * 1024 * 1024
@@ -42,6 +41,13 @@ UPLOADS: dict[str, Path] = {}
 DATA_HOME = ROOT / "data" / "urbansound8k_selected"
 EXTERNAL_HORN_PATH = ROOT / "data" / "external_audio" / "Car_Horn.wav"
 EXTERNAL_SIREN_PATH = ROOT / "data" / "external_audio" / "American_police_siren_i.mp3"
+NOISE_HOME = ROOT / "data/noise_review"
+NOISE_NAMES = {
+    "siren": "警笛", "engine": "发动机", "drilling": "钻孔机", "jackhammer": "风镐",
+    "clock_alarm": "闹钟", "rain": "雨声", "wind": "风声", "train": "火车", "airplane": "飞机",
+    "chainsaw": "链锯", "hand_saw": "手锯", "helicopter": "直升机", "vacuum_cleaner": "吸尘器",
+}
+NOISE_FILES: dict[str, Path] = {}
 CLASS_NAMES = {
     "car_horn": "汽车鸣笛",
     "engine_idling": "发动机怠速",
@@ -103,7 +109,7 @@ def load_model() -> None:
     if not MODELS or DEFAULT_MODEL_ID is None:
         raise FileNotFoundError(
             f"缺少检测模型：{FINAL_MODEL_PATH}。"
-            "请先运行 src/finalize_logmel.py 生成最终模型。"
+            "请先运行 src/train_noise.py 生成最终模型。"
         )
     MODEL = MODELS[DEFAULT_MODEL_ID]
     MODEL_PATH_USED = Path(
@@ -119,6 +125,8 @@ def resolve_model(model_id: str | None) -> tuple[str, object]:
 
 
 def load_library() -> None:
+    LIBRARY.clear()
+    NOISE_FILES.clear()
     LIBRARY["demo:fold10"] = {
         "id": "demo:fold10",
         "name": "最终 Fold10 验收录音",
@@ -147,6 +155,23 @@ def load_library() -> None:
             "source_label": "外部公有领域样本",
             "audio_url": "/api/audio?recording=external%3Asiren",
         }
+    manifest = NOISE_HOME / "manifest.csv"
+    if manifest.is_file():
+        with manifest.open("r", encoding="utf-8-sig", newline="") as handle:
+            for row in csv.DictReader(handle):
+                if row["source"] not in ("esc50", "construction"):
+                    continue
+                path = (ROOT / row["path"]).resolve()
+                if not path.is_relative_to(NOISE_HOME.resolve()) or path.suffix != ".wav" or not path.is_file():
+                    continue
+                recording_id = "noise:" + path.name
+                NOISE_FILES[recording_id] = path
+                LIBRARY[recording_id] = {
+                    "id": recording_id, "name": path.name, "class": "noise", "fold": None,
+                    "class_name": NOISE_NAMES.get(row["class"], row["class"]),
+                    "source_label": "ESC-50" if row["source"] == "esc50" else "施工声",
+                    "audio_url": f"/api/audio?recording={quote(recording_id, safe='')}",
+                }
     metadata_path = DATA_HOME / "metadata" / "UrbanSound8K.csv"
     if not metadata_path.is_file():
         return
@@ -178,31 +203,14 @@ def resolve_recording(recording_id: str) -> Path | None:
         return EXTERNAL_HORN_PATH if EXTERNAL_HORN_PATH.is_file() else None
     if recording_id == "external:siren":
         return EXTERNAL_SIREN_PATH if EXTERNAL_SIREN_PATH.is_file() else None
+    if recording_id.startswith("noise:"):
+        return NOISE_FILES.get(recording_id)
     item = LIBRARY.get(recording_id)
     if item is None:
         return None
     return DATA_HOME / "audio" / f"fold{item['fold']}" / item["name"]
 
 
-def event_result(
-    event_id: int,
-    event: dict,
-    window_seconds: float,
-    hop_seconds: float,
-) -> dict:
-    start, end = event_boundaries(
-        event["start_time"],
-        event["end_time"],
-        window_seconds,
-        hop_seconds,
-    )
-    return {
-        "event_id": event_id,
-        "start_time": start,
-        "end_time": end,
-        "duration": round(max(0.0, end - start), 3),
-        "score": round(event["score"], 4),
-    }
 
 
 class DemoHandler(SimpleHTTPRequestHandler):
@@ -234,6 +242,11 @@ class DemoHandler(SimpleHTTPRequestHandler):
             self.send_config()
         elif route == "/api/experiment-report":
             self.send_experiment_report()
+        elif route == "/api/noise-report":
+            if NOISE_REPORT_PATH.is_file():
+                self.send_json(json.loads(NOISE_REPORT_PATH.read_text(encoding="utf-8")))
+            else:
+                self.send_json({"error": "请先运行 src/train_noise.py 生成报告"}, status=404)
         else:
             super().do_GET()
 
@@ -279,6 +292,11 @@ class DemoHandler(SimpleHTTPRequestHandler):
         self.send_json(rows)
 
     def send_metrics(self) -> None:
+        if NOISE_REPORT_PATH.is_file() and MODEL.metadata.get("noise_revision"):
+            report = json.loads(NOISE_REPORT_PATH.read_text(encoding="utf-8"))
+            primary = next(m for m in report["models"] if m["id"] == DEFAULT_MODEL_ID)
+            self.send_json(primary["folds"])
+            return
         metrics_path = ROOT / "outputs" / "urbansound8k_cv_metrics_0p5s.csv"
         if not metrics_path.is_file():
             self.send_json({"error": "10 折实验结果文件不存在"}, status=404)
@@ -302,7 +320,7 @@ class DemoHandler(SimpleHTTPRequestHandler):
             return
         report = json.loads(report_path.read_text(encoding="utf-8"))
         display_names = {
-            "logistic_regression": "逻辑回归（当前演示）",
+            "logistic_regression": "逻辑回归（历史实验）",
             "extra_trees": "ExtraTrees（极端随机树）",
             "hist_gradient_boosting": "直方图梯度提升树",
         }
@@ -349,8 +367,8 @@ class DemoHandler(SimpleHTTPRequestHandler):
                     "absolute_floor_rms": ENERGY_ABSOLUTE_FLOOR,
                     "max_fraction_of_peak_window_rms": ENERGY_GATE_MAX_FRACTION_OF_PEAK,
                     "summary": (
-                        "每个 0.5 秒窗先按当前录音底噪过滤：窗口 RMS 需达到底噪的 2.5 倍"
-                        "（约 8 dB）且不低于 0.0001，再按概率门槛判断。"
+                        "窗口能量门槛取估计底噪的 2.5 倍，上限为峰值的一半，"
+                        "最低为 0.0001。结合谐波、音量变化和相邻窗口调整检测分数。"
                     ),
                 },
                 "model_path": str(MODEL_PATH_USED or ""),
@@ -585,7 +603,7 @@ class DemoHandler(SimpleHTTPRequestHandler):
                 "total": total,
                 "classes": [
                     {"id": key, "name": value}
-                    for key, value in CLASS_NAMES.items()
+                    for key, value in {**CLASS_NAMES, "noise": "干扰声测试集"}.items()
                 ],
                 "limit": limit,
                 "offset": offset,
@@ -610,24 +628,13 @@ class DemoHandler(SimpleHTTPRequestHandler):
         hop_seconds = artifact.hop_seconds
         merge_gap = artifact.merge_gap if merge_gap is None else merge_gap
         threshold = artifact.threshold if threshold is None else threshold
-        windows = list(
-            sliding_windows(
-                audio_data,
-                sample_rate,
-                window_seconds=window_seconds,
-                hop_seconds=hop_seconds,
-            )
-        )
-        # A zero-padded final fragment can look unlike a real recording window
-        # and trigger a spurious event, so only classify complete windows.
-        windows = [
-            item
-            for item in windows
-            if item[1] - item[0] >= window_seconds - 1 / sample_rate
+        iterator = analysis_windows if artifact.metadata.get("noise_revision") else sliding_windows
+        rms = [
+            window_rms(samples)
+            for start, end, samples in iterator(audio_data, sample_rate, window_seconds, hop_seconds)
+            if artifact.metadata.get("noise_revision") or end - start >= window_seconds - 1 / sample_rate
         ]
-        energy_mask, energy_info = energy_gate_mask(
-            [window_rms(window) for _, _, window in windows]
-        )
+        _, energy_info = energy_gate_mask(rms)
         duration = len(audio_data) / sample_rate
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
@@ -645,7 +652,7 @@ class DemoHandler(SimpleHTTPRequestHandler):
                 "name": audio_name,
                 "audio_url": audio_url,
                 "duration": duration,
-                "window_count": len(windows),
+                "window_count": len(rms),
                 "threshold": threshold,
                 "model_id": model_id,
                 "model_name": artifact.metadata.get("display_name", artifact.feature_mode),
@@ -653,75 +660,24 @@ class DemoHandler(SimpleHTTPRequestHandler):
                 "energy_gate": energy_info,
             }
         )
-        active_event = None
-        event_id = 0
-        visual_pause_budget = min(2.0, max(0.0, duration * 0.06))
-        visual_pause_used = 0.0
-        for index, ((start, end, window), passes_energy) in enumerate(
-            zip(windows, energy_mask), start=1
-        ):
-            probability = float(
-                artifact.predict_proba(
-                    extract_features(
-                        window, sample_rate, artifact.feature_mode
-                    )[None, :]
-                )[0]
-            )
-            if probability >= threshold and bool(passes_energy):
-                if (
-                    active_event is None
-                    or start - active_event["last_positive_start"] > window_seconds + merge_gap
-                ):
-                    if active_event is not None:
-                        event_id += 1
-                        emit(
-                            {
-                                "type": "event",
-                                "event": event_result(
-                                    event_id,
-                                    active_event,
-                                    window_seconds,
-                                    hop_seconds,
-                                ),
-                            }
-                        )
-                    active_event = {
-                        "start_time": start,
-                        "end_time": end,
-                        "last_positive_start": start,
-                        "score": probability,
-                    }
-                else:
-                    active_event["end_time"] = end
-                    active_event["last_positive_start"] = start
-                    active_event["score"] = max(active_event["score"], probability)
-            if index % 2 == 0 or index == len(windows):
-                emit(
-                    {
-                        "type": "progress",
-                        "current_time": end,
-                        "progress": index / max(1, len(windows)),
-                    }
-                )
-                # Give the interface a moment to render streamed progress updates.
-                pause = min(0.04, visual_pause_budget - visual_pause_used)
-                if pause > 0:
-                    time.sleep(pause)
-                    visual_pause_used += pause
-        if active_event is not None:
-            event_id += 1
-            emit(
-                {
-                    "type": "event",
-                    "event": event_result(
-                        event_id,
-                        active_event,
-                        window_seconds,
-                        hop_seconds,
-                    ),
-                }
-            )
-        emit({"type": "complete", "event_count": event_id})
+        # Report real extraction progress. Send only finalized events so that
+        # confidence adjustments and event merging are identical to offline scoring.
+        last_emit = time.monotonic()
+
+        def progress(index, end):
+            nonlocal last_emit
+            now = time.monotonic()
+            if index == len(rms) or now - last_emit >= 0.08:
+                emit({"type": "progress", "current_time": end, "progress": index / max(1, len(rms))})
+                last_emit = now
+
+        _, events = detect_events(
+            audio_data, sample_rate, artifact,
+            threshold=threshold, merge_gap=merge_gap, progress=progress,
+        )
+        for event in events.to_dict("records"):
+            emit({"type": "event", "event": event})
+        emit({"type": "complete", "event_count": len(events)})
 
     def log_message(self, format: str, *args) -> None:
         print(f"[{self.log_date_time_string()}] {format % args}")
@@ -731,6 +687,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="汽车鸣笛检测 Vue 演示本地服务")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--open-browser", action="store_true", help="启动后打开本机网页")
     args = parser.parse_args()
 
     events_path = current_events_path()
@@ -741,8 +698,16 @@ def main() -> None:
     load_model()
     load_library()
 
-    server = ThreadingHTTPServer((args.host, args.port), DemoHandler)
-    print(f"本地 API 服务已启动：http://{args.host}:{args.port}/api/health")
+    try:
+        server = ThreadingHTTPServer((args.host, args.port), DemoHandler)
+    except OSError as exc:
+        import errno
+        if exc.errno not in (errno.EADDRINUSE, 10048) or not args.open_browser:
+            raise
+        server = ThreadingHTTPServer((args.host, 0), DemoHandler)
+        print(f"端口 {args.port} 已占用，已自动选择空闲端口。")
+    url = f"http://{args.host}:{server.server_port}"
+    print(f"本地 API 服务已启动：{url}/api/health")
     print(f"录音：{AUDIO_PATH}")
     print(f"检测清单：{current_events_path()}")
     print(f"模型：{MODEL_PATH_USED}")
@@ -752,7 +717,10 @@ def main() -> None:
             f"门槛 {item['threshold']:.2f}，合并间隔 {item['merge_gap']:.2f}s）"
         )
     if FRONTEND_DIST.is_dir():
-        print(f"已构建的网页：http://{args.host}:{args.port}")
+        print(f"已构建的网页：{url}")
+        if args.open_browser:
+            import webbrowser
+            webbrowser.open(url + "/")
     else:
         print("未找到 frontend/dist；开发模式请另开终端运行 npm run dev -- --host 127.0.0.1")
     try:

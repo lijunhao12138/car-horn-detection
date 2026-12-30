@@ -40,15 +40,9 @@
       "iou": 0.9333
     }
   ],
-  "audio": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_demo_fold10.wav",
-  "model": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_model.joblib",
-  "model_id": "mfcc",
-  "feature_mode": "mfcc_delta_spectral",
-  "threshold": 0.25,
+  "model": "final_model.joblib",
+  "threshold": 0.8,
   "merge_gap": 0.5,
-  "energy_gate": {
-    "enabled": true,
-    "method": "窗口 RMS 至少为整段 20% 分位窗口 RMS 的 2.5 倍，且不低于 1e-4；上限为峰值窗口 RMS 的一半"
-  },
-  "note": "新 30 秒验收录音由 Fold10 clean 条件生成；所有鸣笛与背景素材均来自 Fold10。模型只用 Fold1–9 训练；Fold10 在开发过程中已被查看，结果只作课程验收，不是真实道路录音，也不是无偏泛化估计。"
+  "audio": "final_demo_fold10.wav",
+  "note": "Fold10 为受控验收，开发期间已查看。"
 }

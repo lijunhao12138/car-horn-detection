@@ -1,4 +1,99 @@
-# 汽车鸣笛检测课程设计（v2 公平评估版，双模型演示）
+# 汽车鸣笛检测与计数系统
+
+当前版本沿用 MFCC 和 Log-Mel 两个逻辑回归模型。网页默认选择 60 维 MFCC，另一项为 80 维 Log-Mel。两者默认置信分数阈值均为 **0.80**，合并间隔 **0.50 秒**。分数经过规则调整，不能当作校准后的真实概率。
+
+## 下载后运行
+
+1. [下载 main 分支 ZIP](https://github.com/lijunhao12138/car-horn-detection/archive/refs/heads/main.zip) 并完整解压，也可以用 Git 克隆。建议解压到简短、可写的目录。
+2. 安装 64 位 [Python 3.11](https://www.python.org/downloads/) 或 3.12。Windows 安装时勾选 **Add Python to PATH**。
+3. **Windows 双击根目录的 `start.bat`**。首次启动会在 `.venv` 中安装演示依赖，需要联网。完成后浏览器自动打开。后续启动复用本地环境。运行期间请保留终端窗口，按 Ctrl+C 可关闭服务。
+
+macOS 和 Linux 在项目目录运行 `python3 run_demo.py`。部分 Linux 系统还需要安装 `python3-venv` 和 `libsndfile1`。Windows 也可直接运行 `python run_demo.py`。
+
+默认网址是 [http://127.0.0.1:8765/](http://127.0.0.1:8765/)。若端口已有服务，自动打开模式会改用空闲端口，实际网址以终端显示为准。服务器只监听本机。上传的文件保存在本机 `outputs/uploaded_audio/`，不提交到仓库。
+
+项目已包含前端成品、两份训练好的权重、验收录音、对照报告及新增数据。**演示无需 Node.js、重新训练或下载整套 UrbanSound8K**。只从可信来源加载 joblib 权重。
+
+## 演示与检查
+
+1. 点「开始检测」。30 秒验收录音应检出一次长鸣、两次短鸣。点击事件可回放，点击「导出 CSV」保存清单。
+2. 点击「更换录音」，类别选择「干扰声测试集」，可搜索「雨声」「警笛」「钻孔机」等。选中录音会直接检测。模型切换会重测，手动调整阈值或合并间隔后要点「重新检测」。
+3. 在「实验结果」中查看背景触发、鸣笛命中、13 类干扰声明细和两种模型的逐折指标。
+
+在项目根目录运行 `python run_demo.py --check` 可校验音频清单、网页资源、模型、上传接口和验收结果。仅启动服务可用 `python run_demo.py --no-browser --port 8766`。
+
+### 随仓库分发的数据
+
+| 目录 | 文件与用途 |
+|---|---|
+| [data/noise_train](data/noise_train) | 164 条 ESC-50 环境声，18 类，仅用于训练 |
+| [data/noise_review](data/noise_review) | 88 条 ESC-50 和 18 条施工声，用于干扰测试 |
+| [data/urbansound8k_selected](data/urbansound8k_selected) | 47 条原库复核录音及官方元数据。复核清单的 153 条记录包含这 47 条和上面的 106 条 |
+
+共随此次更新分发 317 条 WAV。请阅读 [数据来源与许可](data/DATASETS.md)。完整四类训练库共 3358 条，只有重新训练或浏览全部原库时需要补齐。
+
+## 十折结果
+
+原版按历史代码及阈值重新拟合。每一折的测试录音只计一次，出现至少一个事件即记为触发。各组使用 UrbanSound8K 的官方分组。下表按 3358 条留出预测汇总，未把额外背景声计入测试分母。
+
+| 指标 | MFCC 原版 | MFCC 优化后 | Log-Mel 原版 | Log-Mel 优化后 |
+|---|---:|---:|---:|---:|
+| 背景触发 / 2929 | 1113 | 178 | 366 | 139 |
+| 鸣笛命中 / 429 | 336 | 352 | 312 | 352 |
+| 短于 0.5 秒的鸣笛命中 / 79 | 0 | 51 | 0 | 58 |
+| 至少 0.5 秒的鸣笛命中 / 350 | 336 | 301 | 312 | 294 |
+| 精确率 | 23.2% | 66.4% | 46.0% | 71.7% |
+| 召回率 | 78.3% | 82.1% | 72.7% | 82.1% |
+| F1 | 35.8% | 73.4% | 56.4% | 76.5% |
+
+短录音现在会镜像补齐，原版整段跳过。总体检出增加，同时较长录音中较弱的鸣笛更容易漏检。训练时按来源分组排除跨折切片，原版重算则保留原训练方式。参数开发中已查看过各折，表中数字用于项目对照。
+
+## 同录音复测
+
+| 项目 | MFCC 原权重 → 更新后 | Log-Mel 原权重 → 更新后 |
+|---|---:|---:|
+| 第 10 折背景触发 / 276 | 109 → 20 | 41 → 15 |
+| 第 10 折鸣笛命中 / 33 | 26 → 28 | 26 → 27 |
+| 独立于训练来源的干扰录音触发 / 106 | 77 → 16 | 45 → 21 |
+| 第 10 折受控混合事件 F1 | 94.7% → 100% | 100% → 100% |
+
+第 10 折中剩余的背景触发均为警笛标签。原权重在第 10 折上逐条实测，重拟合的原版 MFCC 在该折少触发 1 条。外部挑战集有 88 条 ESC-50 和 18 条施工声，包含经筛选的难例，未逐段人工复核。原库也只有整段类别标签，背景触发不等同于真实道路上的误报率。
+
+网页使用第 1 至 9 折训练的权重。第 10 折已在开发时查看，仅用于验收。三种受控背景重复使用相同的三个鸣笛源，参考区间来自合成时的插入时间。按时间交并比至少 0.30 做一对一匹配，两种模型均命中 9/9，额外事件 0。合成结果不能直接外推到真实道路。
+
+## 抗干扰处理
+
+- 使用单声道 16 kHz、0.5 秒窗、0.25 秒步长。只在特征提取时做 160 Hz 高通和电平归一化，保留原始录音用于播放和能量判定。MFCC 包含 13 个系数的均值及标准差，差分沿时间轴计算。
+- 将 164 条独立来源的 ESC-50 环境声作为低权重负样本，覆盖 18 类，基础权重为 0.25。训练用环境声、原库与干扰测试样本按 Freesound ID 隔离。ESC-50 采用 CC BY-NC 3.0，出处和逐条授权见 `data/noise_train/CITATION.txt`、`manifest.csv` 和 `esc50-license.txt`。
+- 每折只在折内将较响的鸣笛窗与背景窗按 0、6、12 dB 混合。排除来源 106905 与 176638 的全部 12 条跨折切片参与训练和增强，保留其原测试位置。部署时共使用 1182 个增强窗。
+- 降低鸣笛录音中低能量窗的权重。仅在训练分区内找出初次打分高于 0.55 的背景窗，将权重乘以 2.5，重新拟合同一个逻辑回归。原库候选在人工确认无鸣笛后可增加权重。额外的 106 条干扰测试样本始终不参与训练。
+- 按相对底噪的能量上升、谐波与邻窗支持调整置信分数。通过能量门控且达到阈值的窗口才能触发事件，分数达到阈值 55% 的连续邻窗可以延伸已有区间。较长录音末尾不额外补窗。
+- 在第 1 至 9 折上轮流留一折验证，比较背景权重 0.25、0.70，能量上升系数 1.2、1.4 和阈值 0.75、0.80、0.85。以录音级召回率至少 80% 为目标，在候选中按 F1 选择。MFCC 和 Log-Mel 的能量上升系数分别为 1.2 和 1.4。十折对照使用固定参数。
+
+## 可选的完整训练
+
+先运行一次 `python run_demo.py --check`。下面的 Windows PowerShell 命令会安装训练依赖，补齐约 2.7 GB 的原库，校验数据并重新训练。需联网访问原始数据源。训练成功后将更新两个权重和报告。macOS / Linux 可将 `.\.venv\Scripts\python.exe` 换成 `./.venv/bin/python` 并使用正斜线。
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -X utf8 .\download_urbansound8k.py --classes car_horn,engine_idling,siren,air_conditioner --tag selected --data-home .\data\urbansound8k_selected --expected-bytes 2686411078
+.\.venv\Scripts\python.exe -X utf8 .\src\prepare_urbansound8k.py
+.\.venv\Scripts\python.exe -X utf8 .\src\download_training_noise.py --verify
+.\.venv\Scripts\python.exe -X utf8 .\src\train_noise.py
+.\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -v
+```
+
+- 若需恢复复核音频包，用 `src/import_noise.py 路径\Horn-noise.zip`。可另传 `--reviews 路径\horn-review.csv` 导入人工复核。缺少训练用环境声时，使用 `src/download_training_noise.py` 不带 `--verify` 下载并校验。
+- `src/train_noise.py` 自动刷新特征缓存。`outputs/noise_report.json` 记录当前实验，`outputs/noise_cv_mfcc.csv` 和 `outputs/noise_cv_logmel.csv` 保存逐条预测。
+- 如需复核参数选择，可在训练后运行 `src/validate_noise_settings.py`。开发折的 24 组对照写入 `outputs/noise_settings_dev.csv`，不会改动网页权重。
+- `src/noise_baseline.py --model-dir 原版权重目录` 用两个原版文件重算第 10 折和干扰集，拒绝新版文件。`src/compare_noise_cv.py` 可在缓存准备后复现原版十折统计，输出 `outputs/noise_cv_baseline.json`。更新原版统计后重跑训练以同步报告。
+- 修改网页源码后在 `frontend` 目录运行 `npm.cmd run build`。更新权重后重启服务，刷新浏览器。
+- 原版 `src/finalize_logmel.py` 会覆盖当前权重，仅用于历史复现。原始说明保留在下方。
+
+<details>
+<summary>原版项目说明与历史实验记录</summary>
+
+## 汽车鸣笛检测课程设计（原版）
 
 默认演示模型（对齐课设要求）：**Fold1–9 训练的 MFCC 特征族逻辑回归**（13 维 MFCC 均值/标准差 + 一阶差分 + 4 个频谱统计量，共 60 维），门槛 **0.25**、合并间隔 **0.50 秒**，并启用 **静音尾音能量过滤**。
 改进对比模型：**Fold1–9 训练的 Log-Mel 逻辑回归**（40 维均值/标准差，共 80 维），门槛 **0.70**、合并间隔 **0.50 秒**，同样启用静音能量过滤。
@@ -165,3 +260,5 @@ cd ..
 - 旧版 26 维 MFCC、门槛 0.50 的脚本和输出仍留在仓库中作为历史基线；它们不再代表当前最终方案。
 - 为绕开本机 librosa/numba 在中文路径下的缓存问题，重采样改为 scipy。旧特征缓存没有删除，但新代码与新缓存才是当前可复现链路。
 - 没有用完整 UrbanSound8K 重新训练，也没有为了本轮改动用 CNN。
+
+</details>
