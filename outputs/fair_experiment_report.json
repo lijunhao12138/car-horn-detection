@@ -14,7 +14,8 @@
     "event_test": "每个 fold 三段 30 秒受控混合录音（干净、警笛、发动机/空调背景），每段 2.5 秒长鸣 + 0.9 秒和 0.7 秒短鸣；真值来自插入时间。",
     "window_label_caveat": "窗口级 precision/recall/F1 仍来自整段弱标签，只能作为诊断。",
     "fold10_role": "开发阶段使用 Fold1–9；Fold10 在开发诊断中也曾被多次查看，所以最终 Fold10 只能作为验收测试，不能当作无偏泛化估计。",
-    "calibration": "none；使用逻辑回归原始输出，固定门槛 0.70，合并间隔 0.50 秒。",
+    "feature_alignment": "课设要求提取 MFCC 均值/标准差，因此默认演示模型使用 MFCC 特征族（13 维 MFCC 均值/标准差 + 一阶差分 + 4 个频谱统计量，60 维）；40 维 log-mel 作为改进对比模型保留，两个模型可在网页演示中切换。",
+    "calibration": "none；使用逻辑回归原始输出；主模型 MFCC 门槛 0.25、log-mel 对比模型门槛 0.70，合并间隔均为 0.50 秒；两个门槛分别在开发折 Fold1–9 上确定，Fold10 未参与选择。",
     "postprocessing": "0.5 秒窗、0.25 秒步长；概率达到门槛的窗口再经过静音能量门槛后合并。静音门槛使用整段全部窗口的 RMS：底噪取 20% 分位，窗口 RMS 必须不低于底噪的 2.5 倍（约 8 dB）且不低于 0.0001；门槛同时限制为峰值窗口 RMS 的一半，避免没有静音间隙的短录音被全部过滤。事件起止仍按窗口中心估计。",
     "development_history_note": "本报告的 development 展示和模型对照是加入静音能量门槛之前的选择记录，保留原值不重算；最终 Fold10 事件、验收录音和网页检测使用该门槛。"
   },
@@ -4352,21 +4353,32 @@
         }
       }
     ],
-    "ranking_rule": "开发阶段嵌套门槛和固定门槛对照都保留；最终采用固定工作点 0.70/0.50，按最差折事件 F1 与平均表现的稳健性选择 log-mel。"
+    "ranking_rule": "开发阶段嵌套门槛和固定门槛对照都保留；最终按课设要求将 MFCC 特征族作为默认演示模型，门槛 0.25 / 合并间隔 0.50 由开发折事件级规则选出（开发折事件 F1 0.951、误报 0.30 次/分钟）；log-mel 保留为改进对比模型，沿用开发折固定工作点 0.70/0.50。"
   },
   "selection": {
-    "final_config": "logistic_regression:logmel",
-    "threshold": 0.7,
+    "default_model_id": "mfcc",
+    "primary_config": "logistic_regression:mfcc_delta_spectral",
+    "comparison_config": "logistic_regression:logmel",
+    "thresholds": {
+      "mfcc": 0.25,
+      "logmel": 0.7
+    },
     "merge_gap": 0.5,
-    "why_logmel": "嵌套逐折门槛下 spectral 平均事件 F1 更高，但每折门槛在 0.35–0.95 间波动。改用开发折固定 0.70/0.50 后，logmel 的平均事件 F1 为 0.678、最差折为 0.455；spectral 为 0.688 和 0.421。两者平均差约 0.01，因此按最差折稳健性选择 logmel。",
+    "primary_reason": "课设要求提取 MFCC 均值/标准差，因此默认演示模型采用 MFCC 特征族（13 维 MFCC 均值/标准差 + 一阶差分 + 4 个频谱统计量，60 维）+ 逻辑回归；门槛 0.25 / 合并间隔 0.50 在开发折 Fold1–9 上按事件 F1 规则选出（开发折事件 F1 0.951、误报 0.30 次/分钟），Fold10 只作验收。",
+    "comparison_reason": "log-mel（40 维均值/标准差，80 维）作为改进对比保留，沿用开发折固定工作点门槛 0.70 / 合并间隔 0.50（开发折事件 F1 0.670）；两个模型使用同一 Fold1–9 训练数据，可在网页上直接切换对照。",
     "fold10_history": "Fold10 在开发过程中被用于诊断和模型对照，已不再是严格意义上的无偏测试；最终 Fold10 数字只作课程验收。"
   },
   "final": {
-    "config_id": "logistic_regression:logmel",
+    "id": "mfcc",
+    "role": "primary",
+    "display_name": "MFCC 特征（课设要求）",
+    "description": "13 维 MFCC 均值/标准差 + 一阶差分 + 4 个频谱统计量（60 维），包含课设要求的 MFCC 均值/标准差；门槛 0.25 由开发折事件级对照选出。",
+    "config_id": "logistic_regression:mfcc_delta_spectral",
     "model": "logistic_regression",
     "model_name": "逻辑回归",
-    "feature_mode": "logmel",
-    "feature_name": "40 维 log-mel 均值/标准差",
+    "feature_mode": "mfcc_delta_spectral",
+    "feature_name": "MFCC + 一阶差分 + 4 个频谱统计量",
+    "feature_dimensions": 60,
     "test_fold": 10,
     "training_folds": [
       1,
@@ -4379,44 +4391,26 @@
       8,
       9
     ],
-    "threshold": 0.7,
+    "threshold": 0.25,
     "merge_gap": 0.5,
+    "threshold_selection": "development folds 1-9 event-level selection (min event recall >= 0.9, max event F1, then fewest false alarms/min) with the energy gate: threshold 0.25, merge gap 0.50; Fold10 not used for selection",
+    "window_seconds": 0.5,
+    "hop_seconds": 0.25,
     "calibration_mode": "none",
     "window": {
-      "threshold": 0.7,
-      "precision": 0.5775,
-      "recall": 0.7785,
-      "f1": 0.6631,
-      "average_precision": 0.7101,
-      "true_positive": 246,
-      "true_negative": 3887,
-      "false_positive": 180,
-      "false_negative": 70,
-      "predicted_positive_rate": 0.0972,
+      "threshold": 0.25,
+      "precision": 0.2167,
+      "recall": 0.8038,
+      "f1": 0.3414,
+      "average_precision": 0.5955,
+      "true_positive": 254,
+      "true_negative": 3149,
+      "false_positive": 918,
+      "false_negative": 62,
+      "predicted_positive_rate": 0.2674,
       "truth_positive_rate": 0.0721
     },
     "event": {
-      "recording_count": 3,
-      "duration_seconds": 90.0,
-      "truth_event_count": 9,
-      "detected_event_count": 9,
-      "matched_event_count": 9,
-      "missed_event_count": 0,
-      "merged_event_count": 0,
-      "false_positive_event_count": 0,
-      "duplicate_or_fragment_event_count": 0,
-      "false_alarm_count": 0,
-      "event_precision": 1.0,
-      "event_recall": 1.0,
-      "event_f1": 1.0,
-      "false_alarms_per_minute": 0.0,
-      "count_exact_rate": 1.0,
-      "mean_absolute_count_error": 0.0,
-      "mean_matched_iou": 0.7799,
-      "mean_onset_mae_seconds": 0.0278,
-      "mean_offset_mae_seconds": 0.2167
-    },
-    "event_before_energy_gate": {
       "recording_count": 3,
       "duration_seconds": 90.0,
       "truth_event_count": 9,
@@ -4433,9 +4427,30 @@
       "false_alarms_per_minute": 0.6667,
       "count_exact_rate": 0.6667,
       "mean_absolute_count_error": 0.3333,
-      "mean_matched_iou": 0.6059,
-      "mean_onset_mae_seconds": 0.7222,
-      "mean_offset_mae_seconds": 0.3555
+      "mean_matched_iou": 0.8756,
+      "mean_onset_mae_seconds": 0.0278,
+      "mean_offset_mae_seconds": 0.15
+    },
+    "event_before_energy_gate": {
+      "recording_count": 3,
+      "duration_seconds": 90.0,
+      "truth_event_count": 9,
+      "detected_event_count": 11,
+      "matched_event_count": 6,
+      "missed_event_count": 3,
+      "merged_event_count": 0,
+      "false_positive_event_count": 5,
+      "duplicate_or_fragment_event_count": 0,
+      "false_alarm_count": 5,
+      "event_precision": 0.5455,
+      "event_recall": 0.6667,
+      "event_f1": 0.6,
+      "false_alarms_per_minute": 3.3333,
+      "count_exact_rate": 0.3333,
+      "mean_absolute_count_error": 0.6667,
+      "mean_matched_iou": 0.7221,
+      "mean_onset_mae_seconds": 0.875,
+      "mean_offset_mae_seconds": 0.3
     },
     "event_by_condition": {
       "clean": {
@@ -4456,30 +4471,30 @@
         "false_alarms_per_minute": 0.0,
         "count_exact_rate": 1.0,
         "mean_absolute_count_error": 0.0,
-        "mean_matched_iou": 0.8381,
+        "mean_matched_iou": 0.9444,
         "mean_onset_mae_seconds": 0.0,
-        "mean_offset_mae_seconds": 0.1833
+        "mean_offset_mae_seconds": 0.05
       },
       "siren": {
         "name": "警笛背景",
         "recording_count": 1,
         "duration_seconds": 30.0,
         "truth_event_count": 3,
-        "detected_event_count": 3,
+        "detected_event_count": 4,
         "matched_event_count": 3,
         "missed_event_count": 0,
         "merged_event_count": 0,
-        "false_positive_event_count": 0,
+        "false_positive_event_count": 1,
         "duplicate_or_fragment_event_count": 0,
-        "false_alarm_count": 0,
-        "event_precision": 1.0,
+        "false_alarm_count": 1,
+        "event_precision": 0.75,
         "event_recall": 1.0,
-        "event_f1": 1.0,
-        "false_alarms_per_minute": 0.0,
-        "count_exact_rate": 1.0,
-        "mean_absolute_count_error": 0.0,
-        "mean_matched_iou": 0.7524,
-        "mean_onset_mae_seconds": 0.0833,
+        "event_f1": 0.8571,
+        "false_alarms_per_minute": 2.0,
+        "count_exact_rate": 0.0,
+        "mean_absolute_count_error": 1.0,
+        "mean_matched_iou": 0.8714,
+        "mean_onset_mae_seconds": 0.0,
         "mean_offset_mae_seconds": 0.1
       },
       "engine": {
@@ -4500,14 +4515,754 @@
         "false_alarms_per_minute": 0.0,
         "count_exact_rate": 1.0,
         "mean_absolute_count_error": 0.0,
-        "mean_matched_iou": 0.7492,
-        "mean_onset_mae_seconds": 0.0,
-        "mean_offset_mae_seconds": 0.3667
+        "mean_matched_iou": 0.8111,
+        "mean_onset_mae_seconds": 0.0833,
+        "mean_offset_mae_seconds": 0.3
       }
     },
-    "model_path": "D:\\计算机软件综合课设\\outputs\\final_model.joblib",
-    "selection_note": "固定工作点 0.70/0.50 来自开发折；Fold10 历史见 selection 和 limitations。"
+    "demo": {
+      "matching_rule": "时间交并比 IoU ≥ 0.30 的一对一贪心匹配；未匹配检测均计入精确率分母；与已匹配真实事件重叠的未匹配检测计为重复/碎片",
+      "iou_threshold": 0.3,
+      "duration_seconds": 30.0,
+      "truth_event_count": 3,
+      "detected_event_count": 3,
+      "matched_event_count": 3,
+      "missed_event_ids": [],
+      "missed_event_count": 0,
+      "merged_event_ids": [],
+      "merged_event_count": 0,
+      "false_positive_event_ids": [],
+      "false_positive_event_count": 0,
+      "duplicate_or_fragment_event_ids": [],
+      "duplicate_or_fragment_event_count": 0,
+      "false_alarm_count": 0,
+      "false_alarms_per_minute": 0.0,
+      "event_precision": 1.0,
+      "event_recall": 1.0,
+      "event_f1": 1.0,
+      "count_error": 0,
+      "count_exact": true,
+      "mean_matched_iou": 0.9444,
+      "onset_mae_seconds": 0.0,
+      "offset_mae_seconds": 0.05,
+      "matches": [
+        {
+          "truth_event_id": 1,
+          "detected_event_id": 1,
+          "iou": 1.0
+        },
+        {
+          "truth_event_id": 2,
+          "detected_event_id": 2,
+          "iou": 0.9
+        },
+        {
+          "truth_event_id": 3,
+          "detected_event_id": 3,
+          "iou": 0.9333
+        }
+      ],
+      "audio": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_demo_fold10.wav",
+      "model": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_model.joblib",
+      "model_id": "mfcc",
+      "feature_mode": "mfcc_delta_spectral",
+      "threshold": 0.25,
+      "merge_gap": 0.5,
+      "energy_gate": {
+        "enabled": true,
+        "method": "窗口 RMS 至少为整段 20% 分位窗口 RMS 的 2.5 倍，且不低于 1e-4；上限为峰值窗口 RMS 的一半"
+      },
+      "note": "新 30 秒验收录音由 Fold10 clean 条件生成；所有鸣笛与背景素材均来自 Fold10。模型只用 Fold1–9 训练；Fold10 在开发过程中已被查看，结果只作课程验收，不是真实道路录音，也不是无偏泛化估计。"
+    },
+    "demo_before_energy_gate": {
+      "matching_rule": "时间交并比 IoU ≥ 0.30 的一对一贪心匹配；未匹配检测均计入精确率分母；与已匹配真实事件重叠的未匹配检测计为重复/碎片",
+      "iou_threshold": 0.3,
+      "duration_seconds": 30.0,
+      "truth_event_count": 3,
+      "detected_event_count": 4,
+      "matched_event_count": 3,
+      "missed_event_ids": [],
+      "missed_event_count": 0,
+      "merged_event_ids": [],
+      "merged_event_count": 0,
+      "false_positive_event_ids": [
+        4
+      ],
+      "false_positive_event_count": 1,
+      "duplicate_or_fragment_event_ids": [],
+      "duplicate_or_fragment_event_count": 0,
+      "false_alarm_count": 1,
+      "false_alarms_per_minute": 2.0,
+      "event_precision": 0.75,
+      "event_recall": 1.0,
+      "event_f1": 0.8571,
+      "count_error": 1,
+      "count_exact": false,
+      "mean_matched_iou": 0.9444,
+      "onset_mae_seconds": 0.0,
+      "offset_mae_seconds": 0.05,
+      "matches": [
+        {
+          "truth_event_id": 1,
+          "detected_event_id": 1,
+          "iou": 1.0
+        },
+        {
+          "truth_event_id": 2,
+          "detected_event_id": 2,
+          "iou": 0.9
+        },
+        {
+          "truth_event_id": 3,
+          "detected_event_id": 3,
+          "iou": 0.9333
+        }
+      ]
+    },
+    "demo_detections_path": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_demo_fold10_detections.csv",
+    "demo_evaluation_path": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_demo_evaluation.json",
+    "old_demo_under_model": {
+      "matching_rule": "时间交并比 IoU ≥ 0.30 的一对一贪心匹配；未匹配检测均计入精确率分母；与已匹配真实事件重叠的未匹配检测计为重复/碎片",
+      "iou_threshold": 0.3,
+      "duration_seconds": 30.0,
+      "truth_event_count": 3,
+      "detected_event_count": 4,
+      "matched_event_count": 2,
+      "missed_event_ids": [
+        2
+      ],
+      "missed_event_count": 1,
+      "merged_event_ids": [],
+      "merged_event_count": 0,
+      "false_positive_event_ids": [
+        2,
+        3
+      ],
+      "false_positive_event_count": 2,
+      "duplicate_or_fragment_event_ids": [],
+      "duplicate_or_fragment_event_count": 0,
+      "false_alarm_count": 2,
+      "false_alarms_per_minute": 4.0,
+      "event_precision": 0.5,
+      "event_recall": 0.6667,
+      "event_f1": 0.5714,
+      "count_error": 1,
+      "count_exact": false,
+      "mean_matched_iou": 0.9,
+      "onset_mae_seconds": 0.0,
+      "offset_mae_seconds": 0.125,
+      "matches": [
+        {
+          "truth_event_id": 1,
+          "detected_event_id": 1,
+          "iou": 1.0
+        },
+        {
+          "truth_event_id": 3,
+          "detected_event_id": 4,
+          "iou": 0.8
+        }
+      ]
+    },
+    "model_path": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_model.joblib",
+    "selection_note": "默认演示模型按课设要求使用 MFCC；log-mel 保留为改进对比，见 models 字段。"
   },
+  "models": [
+    {
+      "id": "mfcc",
+      "role": "primary",
+      "display_name": "MFCC 特征（课设要求）",
+      "description": "13 维 MFCC 均值/标准差 + 一阶差分 + 4 个频谱统计量（60 维），包含课设要求的 MFCC 均值/标准差；门槛 0.25 由开发折事件级对照选出。",
+      "config_id": "logistic_regression:mfcc_delta_spectral",
+      "model": "logistic_regression",
+      "model_name": "逻辑回归",
+      "feature_mode": "mfcc_delta_spectral",
+      "feature_name": "MFCC + 一阶差分 + 4 个频谱统计量",
+      "feature_dimensions": 60,
+      "test_fold": 10,
+      "training_folds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "threshold": 0.25,
+      "merge_gap": 0.5,
+      "threshold_selection": "development folds 1-9 event-level selection (min event recall >= 0.9, max event F1, then fewest false alarms/min) with the energy gate: threshold 0.25, merge gap 0.50; Fold10 not used for selection",
+      "window_seconds": 0.5,
+      "hop_seconds": 0.25,
+      "calibration_mode": "none",
+      "window": {
+        "threshold": 0.25,
+        "precision": 0.2167,
+        "recall": 0.8038,
+        "f1": 0.3414,
+        "average_precision": 0.5955,
+        "true_positive": 254,
+        "true_negative": 3149,
+        "false_positive": 918,
+        "false_negative": 62,
+        "predicted_positive_rate": 0.2674,
+        "truth_positive_rate": 0.0721
+      },
+      "event": {
+        "recording_count": 3,
+        "duration_seconds": 90.0,
+        "truth_event_count": 9,
+        "detected_event_count": 10,
+        "matched_event_count": 9,
+        "missed_event_count": 0,
+        "merged_event_count": 0,
+        "false_positive_event_count": 1,
+        "duplicate_or_fragment_event_count": 0,
+        "false_alarm_count": 1,
+        "event_precision": 0.9,
+        "event_recall": 1.0,
+        "event_f1": 0.9474,
+        "false_alarms_per_minute": 0.6667,
+        "count_exact_rate": 0.6667,
+        "mean_absolute_count_error": 0.3333,
+        "mean_matched_iou": 0.8756,
+        "mean_onset_mae_seconds": 0.0278,
+        "mean_offset_mae_seconds": 0.15
+      },
+      "event_before_energy_gate": {
+        "recording_count": 3,
+        "duration_seconds": 90.0,
+        "truth_event_count": 9,
+        "detected_event_count": 11,
+        "matched_event_count": 6,
+        "missed_event_count": 3,
+        "merged_event_count": 0,
+        "false_positive_event_count": 5,
+        "duplicate_or_fragment_event_count": 0,
+        "false_alarm_count": 5,
+        "event_precision": 0.5455,
+        "event_recall": 0.6667,
+        "event_f1": 0.6,
+        "false_alarms_per_minute": 3.3333,
+        "count_exact_rate": 0.3333,
+        "mean_absolute_count_error": 0.6667,
+        "mean_matched_iou": 0.7221,
+        "mean_onset_mae_seconds": 0.875,
+        "mean_offset_mae_seconds": 0.3
+      },
+      "event_by_condition": {
+        "clean": {
+          "name": "混合负类背景（干净受控）",
+          "recording_count": 1,
+          "duration_seconds": 30.0,
+          "truth_event_count": 3,
+          "detected_event_count": 3,
+          "matched_event_count": 3,
+          "missed_event_count": 0,
+          "merged_event_count": 0,
+          "false_positive_event_count": 0,
+          "duplicate_or_fragment_event_count": 0,
+          "false_alarm_count": 0,
+          "event_precision": 1.0,
+          "event_recall": 1.0,
+          "event_f1": 1.0,
+          "false_alarms_per_minute": 0.0,
+          "count_exact_rate": 1.0,
+          "mean_absolute_count_error": 0.0,
+          "mean_matched_iou": 0.9444,
+          "mean_onset_mae_seconds": 0.0,
+          "mean_offset_mae_seconds": 0.05
+        },
+        "siren": {
+          "name": "警笛背景",
+          "recording_count": 1,
+          "duration_seconds": 30.0,
+          "truth_event_count": 3,
+          "detected_event_count": 4,
+          "matched_event_count": 3,
+          "missed_event_count": 0,
+          "merged_event_count": 0,
+          "false_positive_event_count": 1,
+          "duplicate_or_fragment_event_count": 0,
+          "false_alarm_count": 1,
+          "event_precision": 0.75,
+          "event_recall": 1.0,
+          "event_f1": 0.8571,
+          "false_alarms_per_minute": 2.0,
+          "count_exact_rate": 0.0,
+          "mean_absolute_count_error": 1.0,
+          "mean_matched_iou": 0.8714,
+          "mean_onset_mae_seconds": 0.0,
+          "mean_offset_mae_seconds": 0.1
+        },
+        "engine": {
+          "name": "发动机/空调背景",
+          "recording_count": 1,
+          "duration_seconds": 30.0,
+          "truth_event_count": 3,
+          "detected_event_count": 3,
+          "matched_event_count": 3,
+          "missed_event_count": 0,
+          "merged_event_count": 0,
+          "false_positive_event_count": 0,
+          "duplicate_or_fragment_event_count": 0,
+          "false_alarm_count": 0,
+          "event_precision": 1.0,
+          "event_recall": 1.0,
+          "event_f1": 1.0,
+          "false_alarms_per_minute": 0.0,
+          "count_exact_rate": 1.0,
+          "mean_absolute_count_error": 0.0,
+          "mean_matched_iou": 0.8111,
+          "mean_onset_mae_seconds": 0.0833,
+          "mean_offset_mae_seconds": 0.3
+        }
+      },
+      "demo": {
+        "matching_rule": "时间交并比 IoU ≥ 0.30 的一对一贪心匹配；未匹配检测均计入精确率分母；与已匹配真实事件重叠的未匹配检测计为重复/碎片",
+        "iou_threshold": 0.3,
+        "duration_seconds": 30.0,
+        "truth_event_count": 3,
+        "detected_event_count": 3,
+        "matched_event_count": 3,
+        "missed_event_ids": [],
+        "missed_event_count": 0,
+        "merged_event_ids": [],
+        "merged_event_count": 0,
+        "false_positive_event_ids": [],
+        "false_positive_event_count": 0,
+        "duplicate_or_fragment_event_ids": [],
+        "duplicate_or_fragment_event_count": 0,
+        "false_alarm_count": 0,
+        "false_alarms_per_minute": 0.0,
+        "event_precision": 1.0,
+        "event_recall": 1.0,
+        "event_f1": 1.0,
+        "count_error": 0,
+        "count_exact": true,
+        "mean_matched_iou": 0.9444,
+        "onset_mae_seconds": 0.0,
+        "offset_mae_seconds": 0.05,
+        "matches": [
+          {
+            "truth_event_id": 1,
+            "detected_event_id": 1,
+            "iou": 1.0
+          },
+          {
+            "truth_event_id": 2,
+            "detected_event_id": 2,
+            "iou": 0.9
+          },
+          {
+            "truth_event_id": 3,
+            "detected_event_id": 3,
+            "iou": 0.9333
+          }
+        ],
+        "audio": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_demo_fold10.wav",
+        "model": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_model.joblib",
+        "model_id": "mfcc",
+        "feature_mode": "mfcc_delta_spectral",
+        "threshold": 0.25,
+        "merge_gap": 0.5,
+        "energy_gate": {
+          "enabled": true,
+          "method": "窗口 RMS 至少为整段 20% 分位窗口 RMS 的 2.5 倍，且不低于 1e-4；上限为峰值窗口 RMS 的一半"
+        },
+        "note": "新 30 秒验收录音由 Fold10 clean 条件生成；所有鸣笛与背景素材均来自 Fold10。模型只用 Fold1–9 训练；Fold10 在开发过程中已被查看，结果只作课程验收，不是真实道路录音，也不是无偏泛化估计。"
+      },
+      "demo_before_energy_gate": {
+        "matching_rule": "时间交并比 IoU ≥ 0.30 的一对一贪心匹配；未匹配检测均计入精确率分母；与已匹配真实事件重叠的未匹配检测计为重复/碎片",
+        "iou_threshold": 0.3,
+        "duration_seconds": 30.0,
+        "truth_event_count": 3,
+        "detected_event_count": 4,
+        "matched_event_count": 3,
+        "missed_event_ids": [],
+        "missed_event_count": 0,
+        "merged_event_ids": [],
+        "merged_event_count": 0,
+        "false_positive_event_ids": [
+          4
+        ],
+        "false_positive_event_count": 1,
+        "duplicate_or_fragment_event_ids": [],
+        "duplicate_or_fragment_event_count": 0,
+        "false_alarm_count": 1,
+        "false_alarms_per_minute": 2.0,
+        "event_precision": 0.75,
+        "event_recall": 1.0,
+        "event_f1": 0.8571,
+        "count_error": 1,
+        "count_exact": false,
+        "mean_matched_iou": 0.9444,
+        "onset_mae_seconds": 0.0,
+        "offset_mae_seconds": 0.05,
+        "matches": [
+          {
+            "truth_event_id": 1,
+            "detected_event_id": 1,
+            "iou": 1.0
+          },
+          {
+            "truth_event_id": 2,
+            "detected_event_id": 2,
+            "iou": 0.9
+          },
+          {
+            "truth_event_id": 3,
+            "detected_event_id": 3,
+            "iou": 0.9333
+          }
+        ]
+      },
+      "demo_detections_path": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_demo_fold10_detections.csv",
+      "demo_evaluation_path": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_demo_evaluation.json",
+      "old_demo_under_model": {
+        "matching_rule": "时间交并比 IoU ≥ 0.30 的一对一贪心匹配；未匹配检测均计入精确率分母；与已匹配真实事件重叠的未匹配检测计为重复/碎片",
+        "iou_threshold": 0.3,
+        "duration_seconds": 30.0,
+        "truth_event_count": 3,
+        "detected_event_count": 4,
+        "matched_event_count": 2,
+        "missed_event_ids": [
+          2
+        ],
+        "missed_event_count": 1,
+        "merged_event_ids": [],
+        "merged_event_count": 0,
+        "false_positive_event_ids": [
+          2,
+          3
+        ],
+        "false_positive_event_count": 2,
+        "duplicate_or_fragment_event_ids": [],
+        "duplicate_or_fragment_event_count": 0,
+        "false_alarm_count": 2,
+        "false_alarms_per_minute": 4.0,
+        "event_precision": 0.5,
+        "event_recall": 0.6667,
+        "event_f1": 0.5714,
+        "count_error": 1,
+        "count_exact": false,
+        "mean_matched_iou": 0.9,
+        "onset_mae_seconds": 0.0,
+        "offset_mae_seconds": 0.125,
+        "matches": [
+          {
+            "truth_event_id": 1,
+            "detected_event_id": 1,
+            "iou": 1.0
+          },
+          {
+            "truth_event_id": 3,
+            "detected_event_id": 4,
+            "iou": 0.8
+          }
+        ]
+      },
+      "model_path": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_model.joblib"
+    },
+    {
+      "id": "logmel",
+      "role": "comparison",
+      "display_name": "Log-Mel 改进对比（80 维）",
+      "description": "40 维 log-mel 均值/标准差（80 维），作为改进对比演示模型；门槛 0.70 沿用开发折固定工作点，可与 MFCC 模型在同一录音上直接对照。",
+      "config_id": "logistic_regression:logmel",
+      "model": "logistic_regression",
+      "model_name": "逻辑回归",
+      "feature_mode": "logmel",
+      "feature_name": "40 维 log-mel 均值/标准差",
+      "feature_dimensions": 80,
+      "test_fold": 10,
+      "training_folds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "threshold": 0.7,
+      "merge_gap": 0.5,
+      "threshold_selection": "fixed development operating point selected from Fold1-9 diagnostics: threshold 0.70, merge gap 0.50",
+      "window_seconds": 0.5,
+      "hop_seconds": 0.25,
+      "calibration_mode": "none",
+      "window": {
+        "threshold": 0.7,
+        "precision": 0.5775,
+        "recall": 0.7785,
+        "f1": 0.6631,
+        "average_precision": 0.7101,
+        "true_positive": 246,
+        "true_negative": 3887,
+        "false_positive": 180,
+        "false_negative": 70,
+        "predicted_positive_rate": 0.0972,
+        "truth_positive_rate": 0.0721
+      },
+      "event": {
+        "recording_count": 3,
+        "duration_seconds": 90.0,
+        "truth_event_count": 9,
+        "detected_event_count": 9,
+        "matched_event_count": 9,
+        "missed_event_count": 0,
+        "merged_event_count": 0,
+        "false_positive_event_count": 0,
+        "duplicate_or_fragment_event_count": 0,
+        "false_alarm_count": 0,
+        "event_precision": 1.0,
+        "event_recall": 1.0,
+        "event_f1": 1.0,
+        "false_alarms_per_minute": 0.0,
+        "count_exact_rate": 1.0,
+        "mean_absolute_count_error": 0.0,
+        "mean_matched_iou": 0.7799,
+        "mean_onset_mae_seconds": 0.0278,
+        "mean_offset_mae_seconds": 0.2167
+      },
+      "event_before_energy_gate": {
+        "recording_count": 3,
+        "duration_seconds": 90.0,
+        "truth_event_count": 9,
+        "detected_event_count": 10,
+        "matched_event_count": 9,
+        "missed_event_count": 0,
+        "merged_event_count": 0,
+        "false_positive_event_count": 1,
+        "duplicate_or_fragment_event_count": 0,
+        "false_alarm_count": 1,
+        "event_precision": 0.9,
+        "event_recall": 1.0,
+        "event_f1": 0.9474,
+        "false_alarms_per_minute": 0.6667,
+        "count_exact_rate": 0.6667,
+        "mean_absolute_count_error": 0.3333,
+        "mean_matched_iou": 0.6059,
+        "mean_onset_mae_seconds": 0.7222,
+        "mean_offset_mae_seconds": 0.3555
+      },
+      "event_by_condition": {
+        "clean": {
+          "name": "混合负类背景（干净受控）",
+          "recording_count": 1,
+          "duration_seconds": 30.0,
+          "truth_event_count": 3,
+          "detected_event_count": 3,
+          "matched_event_count": 3,
+          "missed_event_count": 0,
+          "merged_event_count": 0,
+          "false_positive_event_count": 0,
+          "duplicate_or_fragment_event_count": 0,
+          "false_alarm_count": 0,
+          "event_precision": 1.0,
+          "event_recall": 1.0,
+          "event_f1": 1.0,
+          "false_alarms_per_minute": 0.0,
+          "count_exact_rate": 1.0,
+          "mean_absolute_count_error": 0.0,
+          "mean_matched_iou": 0.8381,
+          "mean_onset_mae_seconds": 0.0,
+          "mean_offset_mae_seconds": 0.1833
+        },
+        "siren": {
+          "name": "警笛背景",
+          "recording_count": 1,
+          "duration_seconds": 30.0,
+          "truth_event_count": 3,
+          "detected_event_count": 3,
+          "matched_event_count": 3,
+          "missed_event_count": 0,
+          "merged_event_count": 0,
+          "false_positive_event_count": 0,
+          "duplicate_or_fragment_event_count": 0,
+          "false_alarm_count": 0,
+          "event_precision": 1.0,
+          "event_recall": 1.0,
+          "event_f1": 1.0,
+          "false_alarms_per_minute": 0.0,
+          "count_exact_rate": 1.0,
+          "mean_absolute_count_error": 0.0,
+          "mean_matched_iou": 0.7524,
+          "mean_onset_mae_seconds": 0.0833,
+          "mean_offset_mae_seconds": 0.1
+        },
+        "engine": {
+          "name": "发动机/空调背景",
+          "recording_count": 1,
+          "duration_seconds": 30.0,
+          "truth_event_count": 3,
+          "detected_event_count": 3,
+          "matched_event_count": 3,
+          "missed_event_count": 0,
+          "merged_event_count": 0,
+          "false_positive_event_count": 0,
+          "duplicate_or_fragment_event_count": 0,
+          "false_alarm_count": 0,
+          "event_precision": 1.0,
+          "event_recall": 1.0,
+          "event_f1": 1.0,
+          "false_alarms_per_minute": 0.0,
+          "count_exact_rate": 1.0,
+          "mean_absolute_count_error": 0.0,
+          "mean_matched_iou": 0.7492,
+          "mean_onset_mae_seconds": 0.0,
+          "mean_offset_mae_seconds": 0.3667
+        }
+      },
+      "demo": {
+        "matching_rule": "时间交并比 IoU ≥ 0.30 的一对一贪心匹配；未匹配检测均计入精确率分母；与已匹配真实事件重叠的未匹配检测计为重复/碎片",
+        "iou_threshold": 0.3,
+        "duration_seconds": 30.0,
+        "truth_event_count": 3,
+        "detected_event_count": 3,
+        "matched_event_count": 3,
+        "missed_event_ids": [],
+        "missed_event_count": 0,
+        "merged_event_ids": [],
+        "merged_event_count": 0,
+        "false_positive_event_ids": [],
+        "false_positive_event_count": 0,
+        "duplicate_or_fragment_event_ids": [],
+        "duplicate_or_fragment_event_count": 0,
+        "false_alarm_count": 0,
+        "false_alarms_per_minute": 0.0,
+        "event_precision": 1.0,
+        "event_recall": 1.0,
+        "event_f1": 1.0,
+        "count_error": 0,
+        "count_exact": true,
+        "mean_matched_iou": 0.8381,
+        "onset_mae_seconds": 0.0,
+        "offset_mae_seconds": 0.1833,
+        "matches": [
+          {
+            "truth_event_id": 1,
+            "detected_event_id": 1,
+            "iou": 0.9
+          },
+          {
+            "truth_event_id": 2,
+            "detected_event_id": 2,
+            "iou": 0.9
+          },
+          {
+            "truth_event_id": 3,
+            "detected_event_id": 3,
+            "iou": 0.7143
+          }
+        ],
+        "audio": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_demo_fold10.wav",
+        "model": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_model_logmel.joblib",
+        "model_id": "logmel",
+        "feature_mode": "logmel",
+        "threshold": 0.7,
+        "merge_gap": 0.5,
+        "energy_gate": {
+          "enabled": true,
+          "method": "窗口 RMS 至少为整段 20% 分位窗口 RMS 的 2.5 倍，且不低于 1e-4；上限为峰值窗口 RMS 的一半"
+        },
+        "note": "新 30 秒验收录音由 Fold10 clean 条件生成；所有鸣笛与背景素材均来自 Fold10。模型只用 Fold1–9 训练；Fold10 在开发过程中已被查看，结果只作课程验收，不是真实道路录音，也不是无偏泛化估计。"
+      },
+      "demo_before_energy_gate": {
+        "matching_rule": "时间交并比 IoU ≥ 0.30 的一对一贪心匹配；未匹配检测均计入精确率分母；与已匹配真实事件重叠的未匹配检测计为重复/碎片",
+        "iou_threshold": 0.3,
+        "duration_seconds": 30.0,
+        "truth_event_count": 3,
+        "detected_event_count": 3,
+        "matched_event_count": 3,
+        "missed_event_ids": [],
+        "missed_event_count": 0,
+        "merged_event_ids": [],
+        "merged_event_count": 0,
+        "false_positive_event_ids": [],
+        "false_positive_event_count": 0,
+        "duplicate_or_fragment_event_ids": [],
+        "duplicate_or_fragment_event_count": 0,
+        "false_alarm_count": 0,
+        "false_alarms_per_minute": 0.0,
+        "event_precision": 1.0,
+        "event_recall": 1.0,
+        "event_f1": 1.0,
+        "count_error": 0,
+        "count_exact": true,
+        "mean_matched_iou": 0.8381,
+        "onset_mae_seconds": 0.0,
+        "offset_mae_seconds": 0.1833,
+        "matches": [
+          {
+            "truth_event_id": 1,
+            "detected_event_id": 1,
+            "iou": 0.9
+          },
+          {
+            "truth_event_id": 2,
+            "detected_event_id": 2,
+            "iou": 0.9
+          },
+          {
+            "truth_event_id": 3,
+            "detected_event_id": 3,
+            "iou": 0.7143
+          }
+        ]
+      },
+      "demo_detections_path": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_demo_fold10_logmel_detections.csv",
+      "demo_evaluation_path": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_demo_evaluation_logmel.json",
+      "old_demo_under_model": {
+        "matching_rule": "时间交并比 IoU ≥ 0.30 的一对一贪心匹配；未匹配检测均计入精确率分母；与已匹配真实事件重叠的未匹配检测计为重复/碎片",
+        "iou_threshold": 0.3,
+        "duration_seconds": 30.0,
+        "truth_event_count": 3,
+        "detected_event_count": 4,
+        "matched_event_count": 2,
+        "missed_event_ids": [
+          2
+        ],
+        "missed_event_count": 1,
+        "merged_event_ids": [],
+        "merged_event_count": 0,
+        "false_positive_event_ids": [
+          2,
+          3
+        ],
+        "false_positive_event_count": 2,
+        "duplicate_or_fragment_event_ids": [],
+        "duplicate_or_fragment_event_count": 0,
+        "false_alarm_count": 2,
+        "false_alarms_per_minute": 4.0,
+        "event_precision": 0.5,
+        "event_recall": 0.6667,
+        "event_f1": 0.5714,
+        "count_error": 1,
+        "count_exact": false,
+        "mean_matched_iou": 0.7583,
+        "onset_mae_seconds": 0.25,
+        "offset_mae_seconds": 0.125,
+        "matches": [
+          {
+            "truth_event_id": 1,
+            "detected_event_id": 1,
+            "iou": 0.9167
+          },
+          {
+            "truth_event_id": 3,
+            "detected_event_id": 4,
+            "iou": 0.6
+          }
+        ]
+      },
+      "model_path": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_model_logmel.joblib"
+    }
+  ],
   "energy_gate": {
     "enabled": true,
     "applies_to": "最终 Fold10 事件指标、30 秒验收录音、网页流式检测和 evaluate_demo/evaluate_labeled_audio；development 选择记录仍为加入门槛前的原值。",
@@ -4544,14 +5299,14 @@
     "event_f1": 1.0,
     "count_error": 0,
     "count_exact": true,
-    "mean_matched_iou": 0.8381,
+    "mean_matched_iou": 0.9444,
     "onset_mae_seconds": 0.0,
-    "offset_mae_seconds": 0.1833,
+    "offset_mae_seconds": 0.05,
     "matches": [
       {
         "truth_event_id": 1,
         "detected_event_id": 1,
-        "iou": 0.9
+        "iou": 1.0
       },
       {
         "truth_event_id": 2,
@@ -4561,49 +5316,53 @@
       {
         "truth_event_id": 3,
         "detected_event_id": 3,
-        "iou": 0.7143
+        "iou": 0.9333
       }
     ],
-    "audio": "D:\\计算机软件综合课设\\outputs\\final_demo_fold10.wav",
-    "model": "D:\\计算机软件综合课设\\outputs\\final_model.joblib",
-    "threshold": 0.7,
+    "audio": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_demo_fold10.wav",
+    "model": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_model.joblib",
+    "model_id": "mfcc",
+    "feature_mode": "mfcc_delta_spectral",
+    "threshold": 0.25,
     "merge_gap": 0.5,
     "energy_gate": {
       "enabled": true,
       "method": "窗口 RMS 至少为整段 20% 分位窗口 RMS 的 2.5 倍，且不低于 1e-4；上限为峰值窗口 RMS 的一半"
     },
-    "note": "新 30 秒验收录音由 Fold10 clean 条件生成；旧的 30 秒录音在 log-mel 0.70 下只命中 2/3，因此换用按有效鸣笛段生成的受控录音。两段都只是受控测试，不是真实道路录音。"
+    "note": "新 30 秒验收录音由 Fold10 clean 条件生成；所有鸣笛与背景素材均来自 Fold10。模型只用 Fold1–9 训练；Fold10 在开发过程中已被查看，结果只作课程验收，不是真实道路录音，也不是无偏泛化估计。"
   },
   "final_demo_before_energy_gate": {
     "matching_rule": "时间交并比 IoU ≥ 0.30 的一对一贪心匹配；未匹配检测均计入精确率分母；与已匹配真实事件重叠的未匹配检测计为重复/碎片",
     "iou_threshold": 0.3,
     "duration_seconds": 30.0,
     "truth_event_count": 3,
-    "detected_event_count": 3,
+    "detected_event_count": 4,
     "matched_event_count": 3,
     "missed_event_ids": [],
     "missed_event_count": 0,
     "merged_event_ids": [],
     "merged_event_count": 0,
-    "false_positive_event_ids": [],
-    "false_positive_event_count": 0,
+    "false_positive_event_ids": [
+      4
+    ],
+    "false_positive_event_count": 1,
     "duplicate_or_fragment_event_ids": [],
     "duplicate_or_fragment_event_count": 0,
-    "false_alarm_count": 0,
-    "false_alarms_per_minute": 0.0,
-    "event_precision": 1.0,
+    "false_alarm_count": 1,
+    "false_alarms_per_minute": 2.0,
+    "event_precision": 0.75,
     "event_recall": 1.0,
-    "event_f1": 1.0,
-    "count_error": 0,
-    "count_exact": true,
-    "mean_matched_iou": 0.8381,
+    "event_f1": 0.8571,
+    "count_error": 1,
+    "count_exact": false,
+    "mean_matched_iou": 0.9444,
     "onset_mae_seconds": 0.0,
-    "offset_mae_seconds": 0.1833,
+    "offset_mae_seconds": 0.05,
     "matches": [
       {
         "truth_event_id": 1,
         "detected_event_id": 1,
-        "iou": 0.9
+        "iou": 1.0
       },
       {
         "truth_event_id": 2,
@@ -4613,7 +5372,7 @@
       {
         "truth_event_id": 3,
         "detected_event_id": 3,
-        "iou": 0.7143
+        "iou": 0.9333
       }
     ]
   },
@@ -4644,19 +5403,19 @@
     "event_f1": 0.5714,
     "count_error": 1,
     "count_exact": false,
-    "mean_matched_iou": 0.7583,
-    "onset_mae_seconds": 0.25,
+    "mean_matched_iou": 0.9,
+    "onset_mae_seconds": 0.0,
     "offset_mae_seconds": 0.125,
     "matches": [
       {
         "truth_event_id": 1,
         "detected_event_id": 1,
-        "iou": 0.9167
+        "iou": 1.0
       },
       {
         "truth_event_id": 3,
         "detected_event_id": 4,
-        "iou": 0.6
+        "iou": 0.8
       }
     ]
   },
@@ -4835,9 +5594,10 @@
     "窗口级结果仍基于整段弱标签，只能作为诊断。",
     "事件级结果来自受控混合录音，不等于真实道路泛化能力。",
     "Fold10 在开发阶段已被多次查看；最终 Fold10 与 30 秒验收结果都是课程验收数字，不是无偏测试。",
-    "旧 30 秒录音在最终 log-mel 0.70 模型下只命中 2/3；因此验收改用按有效鸣笛段生成的新 Fold10 clean 录音，旧录音保留在仓库中。",
+    "旧 30 秒录音在最终模型下只命中 2/3；因此验收改用按有效鸣笛段生成的新 Fold10 clean 录音，旧录音保留在仓库中。",
     "人工时间标注尚未实际完成；强标签、真实道路和困难负样本加权仍需后续人工参与。",
     "静音能量门槛是在开发选择完成后加入的后处理修复；development 表和模型对照保留门槛前原值，最终 Fold10、验收录音和网页检测使用该门槛。",
-    "能量门槛只过滤明显低于本段底噪的完整窗口；0.5 秒窗口仍限制起止定位粒度，人工时间级边界精度不能由该门槛代替。"
+    "能量门槛只过滤明显低于本段底噪的完整窗口；0.5 秒窗口仍限制起止定位粒度，人工时间级边界精度不能由该门槛代替。",
+    "默认演示模型按课设要求使用 MFCC 特征族（含 MFCC 均值/标准差、一阶差分与频谱统计量）；log-mel 为改进对比模型，两者均只用 Fold1–9 训练。"
   ]
 }

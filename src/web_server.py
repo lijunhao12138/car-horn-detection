@@ -12,7 +12,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import numpy as np
 
-from audio_features import SAMPLE_RATE, extract_features, sliding_windows
+from audio_features import FEATURE_MODES, SAMPLE_RATE, extract_features, sliding_windows
 from event_postprocess import (
     ENERGY_ABSOLUTE_FLOOR,
     ENERGY_FLOOR_MULTIPLIER,
@@ -32,6 +32,7 @@ AUDIO_PATH = ROOT / "outputs" / "final_demo_fold10.wav"
 FINAL_EVENTS_PATH = ROOT / "outputs" / "final_demo_fold10_detections.csv"
 LEGACY_EVENTS_PATH = ROOT / "outputs" / "continuous_test_fold10_detections_0p5s.csv"
 FINAL_MODEL_PATH = ROOT / "outputs" / "final_model.joblib"
+LOGMEL_MODEL_PATH = ROOT / "outputs" / "final_model_logmel.joblib"
 LEGACY_MODEL_PATH = ROOT / "outputs" / "urbansound8k_fold10_model_0p5s.joblib"
 FINAL_REPORT_PATH = ROOT / "outputs" / "fair_experiment_report.json"
 FINAL_DEMO_EVALUATION_PATH = ROOT / "outputs" / "final_demo_evaluation.json"
@@ -49,6 +50,9 @@ CLASS_NAMES = {
 }
 MODEL = None
 MODEL_PATH_USED: Path | None = None
+MODELS: dict[str, object] = {}
+MODEL_INFO: list[dict] = []
+DEFAULT_MODEL_ID: str | None = None
 LIBRARY: dict[str, dict] = {}
 
 
@@ -56,16 +60,62 @@ def current_events_path() -> Path:
     return FINAL_EVENTS_PATH if FINAL_EVENTS_PATH.is_file() else LEGACY_EVENTS_PATH
 
 
+def model_info(model_id: str, artifact, model_path: Path) -> dict:
+    metadata = getattr(artifact, "metadata", {}) or {}
+    feature_mode = artifact.feature_mode
+    return {
+        "id": model_id,
+        "name": metadata.get("display_name") or feature_mode,
+        "role": metadata.get("role", "primary" if model_id == DEFAULT_MODEL_ID else "comparison"),
+        "description": metadata.get("description", ""),
+        "feature_mode": feature_mode,
+        "feature_name": FEATURE_MODES.get(feature_mode, {}).get("name", feature_mode),
+        "dimensions": artifact.dimensions,
+        "threshold": artifact.threshold,
+        "merge_gap": artifact.merge_gap,
+        "window_seconds": artifact.window_seconds,
+        "hop_seconds": artifact.hop_seconds,
+        "model_path": str(model_path),
+    }
+
+
 def load_model() -> None:
-    global MODEL, MODEL_PATH_USED
-    model_path = FINAL_MODEL_PATH if FINAL_MODEL_PATH.is_file() else LEGACY_MODEL_PATH
-    if not model_path.is_file():
+    global MODEL, MODEL_PATH_USED, MODELS, MODEL_INFO, DEFAULT_MODEL_ID
+    MODELS = {}
+    MODEL_INFO = []
+    DEFAULT_MODEL_ID = None
+    for model_id, model_path in (
+        ("mfcc", FINAL_MODEL_PATH),
+        ("logmel", LOGMEL_MODEL_PATH),
+    ):
+        if not model_path.is_file():
+            continue
+        artifact = load_artifact(model_path)
+        if DEFAULT_MODEL_ID is None:
+            DEFAULT_MODEL_ID = model_id
+        MODELS[model_id] = artifact
+        MODEL_INFO.append(model_info(model_id, artifact, model_path))
+    if not MODELS and LEGACY_MODEL_PATH.is_file():
+        artifact = load_artifact(LEGACY_MODEL_PATH)
+        DEFAULT_MODEL_ID = "legacy"
+        MODELS["legacy"] = artifact
+        MODEL_INFO.append(model_info("legacy", artifact, LEGACY_MODEL_PATH))
+    if not MODELS or DEFAULT_MODEL_ID is None:
         raise FileNotFoundError(
             f"缺少检测模型：{FINAL_MODEL_PATH}。"
-            "请先运行 src/run_fair_experiments.py 冻结并生成最终模型。"
+            "请先运行 src/finalize_logmel.py 生成最终模型。"
         )
-    MODEL = load_artifact(model_path)
-    MODEL_PATH_USED = model_path
+    MODEL = MODELS[DEFAULT_MODEL_ID]
+    MODEL_PATH_USED = Path(
+        next(item["model_path"] for item in MODEL_INFO if item["id"] == DEFAULT_MODEL_ID)
+    )
+
+
+def resolve_model(model_id: str | None) -> tuple[str, object]:
+    selected_id = model_id or DEFAULT_MODEL_ID or ""
+    if selected_id not in MODELS:
+        raise ValueError(f"未知的演示模型：{selected_id}")
+    return selected_id, MODELS[selected_id]
 
 
 def load_library() -> None:
@@ -167,6 +217,7 @@ class DemoHandler(SimpleHTTPRequestHandler):
                     "ok": True,
                     "service": "horn-detection-demo",
                     "upload_enabled": MODEL is not None,
+                    "models": list(MODELS.keys()),
                 }
             )
         elif route == "/api/events":
@@ -282,11 +333,14 @@ class DemoHandler(SimpleHTTPRequestHandler):
             return
         self.send_json(
             {
+                "model_id": DEFAULT_MODEL_ID,
+                "default_model_id": DEFAULT_MODEL_ID,
                 "threshold": MODEL.threshold,
                 "merge_gap": MODEL.merge_gap,
                 "window_seconds": MODEL.window_seconds,
                 "hop_seconds": MODEL.hop_seconds,
                 "feature_mode": MODEL.feature_mode,
+                "models": MODEL_INFO,
                 "energy_gate": {
                     "enabled": True,
                     "noise_floor_quantile": ENERGY_FLOOR_QUANTILE,
@@ -398,21 +452,44 @@ class DemoHandler(SimpleHTTPRequestHandler):
         try:
             content_type = self.headers.get("Content-Type", "")
             query = parse_qs(urlsplit(self.path).query)
+            request_data = None
+            if content_type.startswith("application/json"):
+                request_data = json.loads(self.rfile.read(content_length))
+
+            model_id = query.get("model_id", [None])[0]
+            if request_data is not None and request_data.get("model_id") is not None:
+                model_id = request_data.get("model_id")
+            if model_id is None:
+                model_id = DEFAULT_MODEL_ID
+            if model_id not in MODELS:
+                self.send_json({"error": f"未知的演示模型：{model_id}"}, status=400)
+                return
+            artifact = MODELS[model_id]
+
+            raw_merge_gap = query.get("merge_gap", [None])[0]
+            raw_threshold = query.get("threshold", [None])[0]
+            if request_data is not None:
+                raw_merge_gap = request_data.get("merge_gap", raw_merge_gap)
+                raw_threshold = request_data.get("threshold", raw_threshold)
             try:
-                merge_gap = float(
-                    query.get("merge_gap", [str(MODEL.merge_gap)])[0]
+                merge_gap = (
+                    float(raw_merge_gap)
+                    if raw_merge_gap is not None and raw_merge_gap != ""
+                    else float(artifact.merge_gap)
                 )
-            except ValueError:
+            except (TypeError, ValueError):
                 self.send_json({"error": "最小合并间隔必须是数字"}, status=400)
                 return
             if not 0 <= merge_gap <= 3:
                 self.send_json({"error": "最小合并间隔必须在 0 到 3 秒之间"}, status=400)
                 return
             try:
-                threshold = float(
-                    query.get("threshold", [str(MODEL.threshold)])[0]
+                threshold = (
+                    float(raw_threshold)
+                    if raw_threshold is not None and raw_threshold != ""
+                    else float(artifact.threshold)
                 )
-            except ValueError:
+            except (TypeError, ValueError):
                 self.send_json({"error": "鸣笛判断门槛必须是数字"}, status=400)
                 return
             if not 0.01 <= threshold <= 0.99:
@@ -421,20 +498,8 @@ class DemoHandler(SimpleHTTPRequestHandler):
                 )
                 return
             audio_name = "自选 WAV 音频"
-            if content_type.startswith("application/json"):
-                request_data = json.loads(self.rfile.read(content_length))
+            if request_data is not None:
                 recording_id = str(request_data.get("recording_id", ""))
-                merge_gap = float(request_data.get("merge_gap", merge_gap))
-                threshold = float(request_data.get("threshold", threshold))
-                if not 0 <= merge_gap <= 3:
-                    self.send_json({"error": "最小合并间隔必须在 0 到 3 秒之间"}, status=400)
-                    return
-                if not 0.01 <= threshold <= 0.99:
-                    self.send_json(
-                        {"error": "鸣笛判断门槛必须在 0.01 到 0.99 之间"},
-                        status=400,
-                    )
-                    return
                 audio_path = resolve_recording(recording_id)
                 item = LIBRARY.get(recording_id)
                 if audio_path is None or item is None or not audio_path.is_file():
@@ -461,7 +526,15 @@ class DemoHandler(SimpleHTTPRequestHandler):
                 if not audio_name:
                     audio_name = f"自选音频{extension}"
 
-            self.stream_analysis(audio_path, audio_name, audio_url, merge_gap, threshold)
+            self.stream_analysis(
+                audio_path,
+                audio_name,
+                audio_url,
+                merge_gap,
+                threshold,
+                artifact=artifact,
+                model_id=model_id,
+            )
         except Exception as exc:
             if self.wfile.closed:
                 return
@@ -526,12 +599,17 @@ class DemoHandler(SimpleHTTPRequestHandler):
         audio_url: str,
         merge_gap: float | None = None,
         threshold: float | None = None,
+        *,
+        artifact=None,
+        model_id: str | None = None,
     ) -> None:
+        artifact = MODEL if artifact is None else artifact
+        model_id = model_id or artifact.metadata.get("id", "")
         audio_data, sample_rate = read_wav_for_model(audio_path, SAMPLE_RATE)
-        window_seconds = MODEL.window_seconds
-        hop_seconds = MODEL.hop_seconds
-        merge_gap = MODEL.merge_gap if merge_gap is None else merge_gap
-        threshold = MODEL.threshold if threshold is None else threshold
+        window_seconds = artifact.window_seconds
+        hop_seconds = artifact.hop_seconds
+        merge_gap = artifact.merge_gap if merge_gap is None else merge_gap
+        threshold = artifact.threshold if threshold is None else threshold
         windows = list(
             sliding_windows(
                 audio_data,
@@ -569,6 +647,9 @@ class DemoHandler(SimpleHTTPRequestHandler):
                 "duration": duration,
                 "window_count": len(windows),
                 "threshold": threshold,
+                "model_id": model_id,
+                "model_name": artifact.metadata.get("display_name", artifact.feature_mode),
+                "feature_mode": artifact.feature_mode,
                 "energy_gate": energy_info,
             }
         )
@@ -580,9 +661,9 @@ class DemoHandler(SimpleHTTPRequestHandler):
             zip(windows, energy_mask), start=1
         ):
             probability = float(
-                MODEL.predict_proba(
+                artifact.predict_proba(
                     extract_features(
-                        window, sample_rate, MODEL.feature_mode
+                        window, sample_rate, artifact.feature_mode
                     )[None, :]
                 )[0]
             )
@@ -665,6 +746,11 @@ def main() -> None:
     print(f"录音：{AUDIO_PATH}")
     print(f"检测清单：{current_events_path()}")
     print(f"模型：{MODEL_PATH_USED}")
+    for item in MODEL_INFO:
+        print(
+            f"  - [{item['id']}] {item['name']}（{item['feature_name']}，"
+            f"门槛 {item['threshold']:.2f}，合并间隔 {item['merge_gap']:.2f}s）"
+        )
     if FRONTEND_DIST.is_dir():
         print(f"已构建的网页：http://{args.host}:{args.port}")
     else:

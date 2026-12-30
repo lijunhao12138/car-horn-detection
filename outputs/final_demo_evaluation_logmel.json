@@ -1,0 +1,54 @@
+{
+  "matching_rule": "时间交并比 IoU ≥ 0.30 的一对一贪心匹配；未匹配检测均计入精确率分母；与已匹配真实事件重叠的未匹配检测计为重复/碎片",
+  "iou_threshold": 0.3,
+  "duration_seconds": 30.0,
+  "truth_event_count": 3,
+  "detected_event_count": 3,
+  "matched_event_count": 3,
+  "missed_event_ids": [],
+  "missed_event_count": 0,
+  "merged_event_ids": [],
+  "merged_event_count": 0,
+  "false_positive_event_ids": [],
+  "false_positive_event_count": 0,
+  "duplicate_or_fragment_event_ids": [],
+  "duplicate_or_fragment_event_count": 0,
+  "false_alarm_count": 0,
+  "false_alarms_per_minute": 0.0,
+  "event_precision": 1.0,
+  "event_recall": 1.0,
+  "event_f1": 1.0,
+  "count_error": 0,
+  "count_exact": true,
+  "mean_matched_iou": 0.8381,
+  "onset_mae_seconds": 0.0,
+  "offset_mae_seconds": 0.1833,
+  "matches": [
+    {
+      "truth_event_id": 1,
+      "detected_event_id": 1,
+      "iou": 0.9
+    },
+    {
+      "truth_event_id": 2,
+      "detected_event_id": 2,
+      "iou": 0.9
+    },
+    {
+      "truth_event_id": 3,
+      "detected_event_id": 3,
+      "iou": 0.7143
+    }
+  ],
+  "audio": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_demo_fold10.wav",
+  "model": "E:\\个人文件\\Desktop\\car-horn-detection\\outputs\\final_model_logmel.joblib",
+  "model_id": "logmel",
+  "feature_mode": "logmel",
+  "threshold": 0.7,
+  "merge_gap": 0.5,
+  "energy_gate": {
+    "enabled": true,
+    "method": "窗口 RMS 至少为整段 20% 分位窗口 RMS 的 2.5 倍，且不低于 1e-4；上限为峰值窗口 RMS 的一半"
+  },
+  "note": "新 30 秒验收录音由 Fold10 clean 条件生成；所有鸣笛与背景素材均来自 Fold10。模型只用 Fold1–9 训练；Fold10 在开发过程中已被查看，结果只作课程验收，不是真实道路录音，也不是无偏泛化估计。"
+}

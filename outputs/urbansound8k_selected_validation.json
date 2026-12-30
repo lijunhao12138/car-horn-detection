@@ -8,7 +8,7 @@
   ],
   "dataset_version": "1.0",
   "soundata_version": "1.0.1",
-  "data_home": "D:\\计算机软件综合课设\\data\\urbansound8k_selected",
+  "data_home": "E:\\个人文件\\Desktop\\car-horn-detection\\data\\urbansound8k_selected",
   "valid": true,
   "clip_count_expected": 3358,
   "missing_count": 0,
@@ -21,6 +21,6 @@
     "metadata": {},
     "clips": {}
   },
-  "validation_seconds": 9.77,
-  "checked_at": "2026-12-28T05:41:37.374177+00:00"
+  "validation_seconds": 4.64,
+  "checked_at": "2026-12-30T03:28:30.802438+00:00"
 }
