@@ -1,0 +1,6 @@
+ESC-50, https://github.com/karolpiczak/ESC-50/tree/33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6
+Karol J. Piczak, ESC: Dataset for Environmental Sound Classification,
+ACM Multimedia 2015. https://doi.org/10.1145/2733373.2806390
+Dataset CC BY-NC 3.0. See esc50-license.txt and manifest.csv for individual credits.
+Unmodified WAV clips for training only. Classes are weak background labels.
+No human verification of the absence of car horns is implied.

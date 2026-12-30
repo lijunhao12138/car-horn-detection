@@ -1,0 +1,8 @@
+# Preserve exact dataset hashes, including upstream text metadata on Windows.
+*.wav binary
+*.joblib binary
+data/noise_train/** -text
+data/noise_review/** -text
+data/urbansound8k_selected/metadata/UrbanSound8K.csv -text
+frontend/dist/** -text
+*.bat text eol=crlf

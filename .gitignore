@@ -14,3 +14,7 @@ outputs/urbansound8k_selected_download_progress.json
 outputs/urbansound8k_progress.js
 outputs/urbansound8k_selected_progress.js
 outputs/uploaded_audio/
+data/noise_review/**/*.part
+data/noise_train/**/*.part
+data/noise_review/*.tmp
+data/noise_train/*.tmp
